@@ -202,6 +202,13 @@ public sealed class UsedFolderTests : IDisposable
             WorkingDirectory = folder,
             RedirectStandardOutput = true,
         })!;
+
+        if (folder.Length > 0)
+        {
+            // Before its first output, the program may not have opened its working folder yet.
+            Assert.NotNull(process.StandardOutput.ReadLine());
+        }
+
         return new Restorer(() =>
         {
             process.Kill();
