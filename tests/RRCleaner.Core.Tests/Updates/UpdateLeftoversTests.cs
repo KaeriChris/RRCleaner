@@ -94,9 +94,10 @@ public sealed class UpdateLeftoversTests : IDisposable
                 isFirst = false;
                 _obstacle = SkipReason.UpdatePending;
 
-                // Until the cleaner must have heard of it
+                // Until the cleaner must have heard of it. On a busy computer, the answer itself can take a while to
+                // get there: 500 ms were once too short.
                 Assert.True(SpinWait.SpinUntil(() => _warnings > 0, TimeSpan.FromSeconds(20)));
-                Thread.Sleep(500);
+                Thread.Sleep(5000);
             }
         });
 
