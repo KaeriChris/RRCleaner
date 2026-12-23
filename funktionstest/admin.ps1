@@ -32,7 +32,7 @@ for p,q in [(b+r"\Local\Google\Chrome\User Data\*\Network\Cookies","select host_
 $before=Snap; "before: $($before.Count) entries"
 RunUser user2 600
 $after=Snap; "######## what is gone"; $before | ? { -not $after.Contains($_) } | ? { $_ -notmatch '\\(Cache|Code Cache|GPUCache|cache2)\\' } | Sort-Object | Select-Object -First 500
-"cookies after"; & $cdb; Get-Service wuauserv | Format-List Status,StartType | Out-String
+"cookies after"; & $cdb; RunUser user7 200; "cookies after using the browsers again"; & $cdb; Get-Service wuauserv | Format-List Status,StartType | Out-String
 }else{
 RunUser user3 900
 "######## elevated"; $script:Exe='C:\Users\tester\Downloads\RRCleaner-win-x64\RRCleaner.exe'; Phase 'elevated' { Start-App $script:Exe; Shot '40-elevated'; Dump 'elevated' 20; End-App }
