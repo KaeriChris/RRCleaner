@@ -1,0 +1,24 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- Lets the projects compile on Linux and macOS too. The product itself is Windows only. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Version>0.1.0</Version>
+    <!-- The SDK's git reader fails on repositories in SHA-256 format ("Unsupported repository
+         extension 'objectformat'"). It only embeds commit info for Source Link. -->
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <!-- Pins every package, including transitive ones, by content hash. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
+    <!-- Publishing adds the native compiler, whose version follows the installed SDK.
+         A lock file of its own keeps the main one stable. -->
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)/obj/publish.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+</Project>

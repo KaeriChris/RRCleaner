@@ -1,0 +1,117 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CleanerChan.App.ViewModels"
+             xmlns:v="using:CleanerChan.App.Views"
+             x:Class="CleanerChan.App.Views.PreviewView" x:DataType="vm:PreviewViewModel">
+  <Panel>
+
+    <StackPanel IsVisible="{Binding IsChecking}" VerticalAlignment="Center" Margin="44,32" Spacing="20">
+      <TextBlock Classes="h1" Text="Sehe nach" />
+      <ProgressBar Height="40" CornerRadius="8" Maximum="1" Value="{Binding Progress}" AutomationProperties.Name="Fortschritt" />
+      <TextBlock Classes="lead" Text="{Binding CurrentStep}" />
+      <Button MinHeight="48" Command="{Binding Back}" Content="Abbrechen" />
+    </StackPanel>
+
+    <DockPanel IsVisible="{Binding !IsChecking}">
+      <Border Classes="bottom">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="primary" MinHeight="48" FontSize="16" Command="{Binding Delete}"
+                  IsEnabled="{Binding CanDelete}" Content="Jetzt löschen" />
+          <Button DockPanel.Dock="Right" MinHeight="48" FontSize="16" Margin="0,0,10,0" Command="{Binding Back}" Content="Zurück" />
+          <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+            <TextBlock Classes="strong" Text="{Binding Summary}" />
+            <TextBlock FontSize="14" Text="Gelöscht wird nur, was hier steht und sich nicht mehr ändert." />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <ScrollViewer>
+        <StackPanel Margin="44,32,44,28" Spacing="22">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="h1" Text="{Binding Title}" />
+            <TextBlock Classes="lead" Text="Noch ist nichts gelöscht. Klappe einen Bereich auf, um einzelne Einträge zu behalten. „Immer behalten“ macht daraus eine Ausnahme." />
+          </StackPanel>
+
+          <Border Height="40" CornerRadius="8" ClipToBounds="True" Background="{StaticResource Line}">
+            <v:ShareBar Shares="{Binding Shares}" />
+          </Border>
+
+          <ItemsControl ItemsSource="{Binding Groups}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:PreviewGroupViewModel">
+                <Border Classes="row" Padding="0">
+                  <StackPanel>
+                    <ToggleButton Classes="group" IsChecked="{Binding IsOpen}" AutomationProperties.Name="{Binding Name}">
+                      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                        <Border Width="14" Height="14" CornerRadius="4" Margin="0,0,14,0" Background="{Binding Color}"
+                                Classes.cookies="{Binding IsCookies}" />
+                        <StackPanel Grid.Column="1">
+                          <TextBlock Classes="strong" Text="{Binding Name}" />
+                          <TextBlock Classes="small" Text="{Binding Consequence}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Margin="16,0" MinWidth="110">
+                          <TextBlock Classes="strong" FontSize="17" TextAlignment="Right" Text="{Binding MainText}" />
+                          <TextBlock Classes="small" FontSize="13" TextAlignment="Right" Text="{Binding SideText}" />
+                        </StackPanel>
+                        <Path Grid.Column="3" Classes="chevron" Classes.open="{Binding IsOpen}" VerticalAlignment="Center"
+                              Width="14" Height="14" Data="M2 4.5 7 9.5l5-5" Stroke="{StaticResource Ink}"
+                              StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" />
+                      </Grid>
+                    </ToggleButton>
+                    <Border Classes="grey" Margin="28,0,0,14" Padding="14,6" IsVisible="{Binding IsOpen}">
+                      <StackPanel>
+                        <TextBlock Classes="small" Margin="0,6" Text="{Binding Note}"
+                                   IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <!-- The limited height keeps long lists fast and the next groups within reach. -->
+                        <ScrollViewer MaxHeight="320" AllowAutoHide="False">
+                          <ItemsControl ItemsSource="{Binding Items}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate DataType="vm:PreviewItemViewModel">
+                                <DockPanel Margin="0,0,16,0">
+                                  <Button DockPanel.Dock="Right" Classes="link" Width="130" Command="{Binding KeepAlways}"
+                                          IsEnabled="{Binding CanSelect}" Content="{Binding KeepText}"
+                                          IsVisible="{Binding KeepText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                  <TextBlock DockPanel.Dock="Right" Classes="small" VerticalAlignment="Center" Margin="12,0" Text="{Binding Detail}" />
+                                  <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" AutomationProperties.Name="{Binding Name}">
+                                    <TextBlock FontSize="14" Text="{Binding Name}" ToolTip.Tip="{Binding Name}"
+                                               TextWrapping="NoWrap" TextTrimming="PathSegmentEllipsis" />
+                                  </CheckBox>
+                                </DockPanel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </ScrollViewer>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Border Classes="pastel" IsVisible="{Binding HasStaying}">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="h2" Text="Das bleibt stehen" />
+              <ItemsControl ItemsSource="{Binding Staying}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:StayingItem">
+                    <DockPanel MinHeight="32">
+                      <Button DockPanel.Dock="Right" FontSize="14" Command="{Binding Retry}" Content="Erneut prüfen"
+                              IsVisible="{Binding Retry, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <TextBlock VerticalAlignment="Center" Text="{Binding Text}" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Panel>
+</UserControl>

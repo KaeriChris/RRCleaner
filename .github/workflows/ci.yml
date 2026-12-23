@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      # The project already keeps Avalonia's usage reports out of the build. This is a second lock.
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore --locked-mode
+      - name: Check formatting
+        run: dotnet format --no-restore --verify-no-changes
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+      - name: Test
+        run: dotnet test --solution CleanerChan.slnx --no-build --configuration Release
+      - name: Publish
+        run: dotnet publish src/CleanerChan.App --runtime win-x64 --configuration Release --output artifacts/CleanerChan
+      - name: Check that the program starts
+        run: |
+          $app = Start-Process artifacts/CleanerChan/CleanerChan.exe -PassThru
+          foreach ($i in 1..30) {
+            Start-Sleep -Seconds 1
+            $app.Refresh()
+            if ($app.HasExited) { throw "The program ended with code $($app.ExitCode)." }
+            if ($app.MainWindowTitle -eq 'CleanerChan') { $app.Kill(); exit 0 }
+          }
+          throw 'No window appeared.'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: CleanerChan-win-x64
+          path: artifacts/CleanerChan
+          if-no-files-found: error

@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CleanerChan.App.ViewModels"
+             xmlns:v="using:CleanerChan.App.Views"
+             x:Class="CleanerChan.App.Views.SelectionView" x:DataType="vm:SelectionViewModel">
+  <DockPanel>
+    <v:StartBar DockPanel.Dock="Bottom" Title="{Binding Title}"
+                Hint="Dafür sind keine Adminrechte nötig." />
+    <ScrollViewer>
+      <StackPanel Margin="44,32,44,28" Spacing="26">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="h1" Text="Was soll weg?" />
+          <TextBlock Classes="lead" Text="Wähle aus und sieh dir die Vorschau an. Gelöscht wird erst, wenn du dort zustimmst. Cookies zeigt diese Version nur an." />
+        </StackPanel>
+
+        <Border Classes="notice" IsVisible="{Binding AreExclusionsBroken}">
+          <TextBlock Text="Deine Ausnahmen lassen sich nicht lesen. Bis du das unter „Ausnahmen“ geklärt hast, gibt es keine Vorschau." />
+        </Border>
+
+        <StackPanel Spacing="6">
+          <TextBlock Classes="h2" Text="Dein Benutzerkonto" />
+          <Border Classes="row">
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+              <CheckBox IsChecked="{Binding IsTempSelected}" AutomationProperties.Name="Temporäre Dateien">
+                <StackPanel>
+                  <TextBlock Classes="strong" Text="Temporäre Dateien" />
+                  <TextBlock Classes="small" Text="Reste von Programmen und Installationen, älter als 24 Stunden" />
+                </StackPanel>
+              </CheckBox>
+              <ToggleButton Grid.Column="1" Classes="info" Name="TempInfo" AutomationProperties.Name="Mehr zu temporären Dateien" />
+              <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="grey" Margin="0,6,0,0" IsVisible="{Binding #TempInfo.IsChecked}">
+                <TextBlock Classes="small" Text="Jüngere Dateien könnten noch gebraucht werden, zum Beispiel von einer laufenden Installation. Deshalb bleiben sie stehen." />
+              </Border>
+            </Grid>
+          </Border>
+          <Border Classes="row">
+            <CheckBox IsChecked="{Binding IsRecycleBinSelected}" AutomationProperties.Name="Papierkorb">
+              <StackPanel>
+                <TextBlock Classes="strong" Text="Papierkorb" />
+                <TextBlock Classes="small" Text="Alles, was gerade im Papierkorb liegt" />
+              </StackPanel>
+            </CheckBox>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="6">
+          <TextBlock Classes="h2" Text="Browser" />
+          <TextBlock Classes="small" IsVisible="{Binding !HasBrowsers}"
+                     Text="{x:Static vm:Texts.NoBrowsers}" />
+          <ItemsControl ItemsSource="{Binding Browsers}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:BrowserViewModel">
+                <Border Classes="row">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="soft" FontSize="14" Command="{Binding Open}" Content="Cookies ansehen" />
+                    <CheckBox IsChecked="{Binding IsCacheSelected}" AutomationProperties.Name="{Binding CacheTitle}">
+                      <StackPanel>
+                        <TextBlock Classes="strong" Text="{Binding CacheTitle}" />
+                        <TextBlock Classes="small" Text="{Binding Summary}" />
+                      </StackPanel>
+                    </CheckBox>
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

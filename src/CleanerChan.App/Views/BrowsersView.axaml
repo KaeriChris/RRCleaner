@@ -1,0 +1,136 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CleanerChan.App.ViewModels"
+             xmlns:v="using:CleanerChan.App.Views"
+             x:Class="CleanerChan.App.Views.BrowsersView" x:DataType="vm:BrowsersViewModel">
+  <DockPanel>
+    <v:StartBar DockPanel.Dock="Bottom" DataContext="{Binding Selection}"
+                Back="{Binding $parent[v:BrowsersView].((vm:BrowsersViewModel)DataContext).Back}"
+                Title="{Binding $parent[v:BrowsersView].((vm:BrowsersViewModel)DataContext).Active.SelectionTitle, FallbackValue=''}"
+                Hint="{Binding $parent[v:BrowsersView].((vm:BrowsersViewModel)DataContext).Active.SelectionHint, FallbackValue=''}" />
+    <ScrollViewer>
+      <StackPanel Margin="44,32,44,28" Spacing="20">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="h1" Text="Browserdaten" />
+          <TextBlock Classes="lead" Text="Wähle, was weg soll. CleanerChan liest nur die Namen der Websites und zählt die Cookies. Ihren Inhalt liest es nicht. Löschen kann diese Version nur den Cache, noch keine Cookies." />
+        </StackPanel>
+
+        <TextBlock IsVisible="{Binding !Selection.HasBrowsers}"
+                   Text="{x:Static vm:Texts.NoBrowsers}" />
+        <ItemsControl ItemsSource="{Binding Selection.Browsers}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:BrowserViewModel">
+              <Button Classes.active="{Binding IsActive}" Command="{Binding Open}" Content="{Binding Name}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <ContentControl Content="{Binding Active}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate DataType="vm:BrowserViewModel">
+              <StackPanel Spacing="20">
+
+                <Border Classes="pastel" Padding="16,6,8,6">
+                  <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                    <CheckBox IsChecked="{Binding IsCacheSelected}" AutomationProperties.Name="Cache leeren">
+                      <StackPanel>
+                        <TextBlock Classes="strong" Text="Cache leeren" />
+                        <TextBlock Classes="small" Text="Du bleibst überall angemeldet. Seiten laden beim ersten Besuch etwas langsamer." />
+                      </StackPanel>
+                    </CheckBox>
+                    <ToggleButton Grid.Column="1" Classes="info" Name="CacheInfo" AutomationProperties.Name="Mehr zum Cache" />
+                    <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="white" Margin="0,6,8,8" IsVisible="{Binding #CacheInfo.IsChecked}">
+                      <TextBlock Classes="small" Text="Im Cache liegen Kopien von Bildern und anderen Teilen besuchter Seiten, damit sie schneller laden. Der Browser legt ihn von selbst neu an. Der Haken gilt für alle Profile dieses Browsers." />
+                    </Border>
+                  </Grid>
+                </Border>
+
+                <StackPanel IsVisible="{Binding IsLoading}" Spacing="8">
+                  <TextBlock Classes="small" Text="Cookies werden gelesen …" />
+                  <ProgressBar IsIndeterminate="{Binding IsLoading}" />
+                </StackPanel>
+
+                <Border Classes="notice" IsVisible="{Binding IsRunning}">
+                  <StackPanel Spacing="8">
+                    <TextBlock Classes="strong" Text="{Binding RunningTitle}" />
+                    <TextBlock Text="Schließe ihn ganz, um die Cookies zu sehen. Solange er läuft, überspringt CleanerChan ihn." />
+                    <TextBlock Text="Du siehst kein Fenster? Manche Browser laufen im Hintergrund weiter. Suche ihr Symbol unten rechts neben der Uhr, klicke es mit der rechten Maustaste an und wähle „Beenden“. Hilft das nicht, melde dich bei Windows ab und wieder an." />
+                    <Button Command="{Binding Reload}" Content="Erneut prüfen" />
+                  </StackPanel>
+                </Border>
+
+                <StackPanel Spacing="14" IsVisible="{Binding ShowsCookies}">
+                  <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto,Auto">
+                    <TextBlock Classes="h2" Text="Cookies nach Website" />
+                    <ToggleButton Grid.Column="1" Classes="info" Name="SitesInfo" AutomationProperties.Name="Mehr zu Cookies" />
+                  </Grid>
+                  <Border Classes="grey" IsVisible="{Binding #SitesInfo.IsChecked}">
+                    <TextBlock Classes="small" Text="Cookies merken sich zum Beispiel, dass du angemeldet bist. Löschst du die Cookies eines Anmeldedienstes, kannst du auch auf anderen Websites abgemeldet werden. Unterseiten sind zusammengefasst. Andere gespeicherte Daten einer Website können bleiben." />
+                  </Border>
+
+                  <ItemsControl ItemsSource="{Binding Profiles}" IsVisible="{Binding HasSeveralProfiles}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:ProfileViewModel">
+                        <Button Classes="soft" Classes.active="{Binding IsActive}" Command="{Binding Activate}" Content="{Binding Name}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <ContentControl Content="{Binding Profile}">
+                    <ContentControl.ContentTemplate>
+                      <DataTemplate DataType="vm:ProfileViewModel">
+                        <StackPanel Spacing="12">
+                          <Border Classes="notice" IsVisible="{Binding !ShowsSites}">
+                            <StackPanel Spacing="8">
+                              <TextBlock Text="{Binding Problem}" />
+                              <Button Command="{Binding $parent[ContentControl].((vm:BrowserViewModel)DataContext).Reload}" Content="Erneut prüfen" />
+                            </StackPanel>
+                          </Border>
+
+                          <DockPanel IsVisible="{Binding ShowsSites}">
+                            <TextBox DockPanel.Dock="Right" Width="240" Text="{Binding Search}" PlaceholderText="Website suchen"
+                                     AutomationProperties.Name="Website suchen" />
+                            <CheckBox IsChecked="{Binding AreAllSelected}" IsEnabled="{Binding CanSelectAll}"
+                                      Margin="14,0,0,0" Content="{Binding SelectAllText}" />
+                          </DockPanel>
+                          <TextBlock Text="{Binding EmptyText}" IsVisible="{Binding EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+                          <ItemsControl ItemsSource="{Binding VisibleSites}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate DataType="vm:SiteViewModel">
+                                <Border Classes="row site" Classes.selected="{Binding IsSelected}">
+                                  <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Classes="small" VerticalAlignment="Center" Text="{Binding Count}" />
+                                    <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" AutomationProperties.Name="{Binding Name}">
+                                      <StackPanel>
+                                        <TextBlock Text="{Binding Name}" />
+                                        <TextBlock Classes="small" FontSize="13" Text="Ausnahme, bleibt immer" IsVisible="{Binding IsExcluded}" />
+                                      </StackPanel>
+                                    </CheckBox>
+                                  </DockPanel>
+                                </Border>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                  </ContentControl>
+                </StackPanel>
+              </StackPanel>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

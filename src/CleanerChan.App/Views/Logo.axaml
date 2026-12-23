@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="CleanerChan.App.Views.Logo">
+  <StackPanel Orientation="Horizontal" Spacing="11">
+    <Canvas Width="34" Height="34">
+      <Ellipse Canvas.Left="1" Canvas.Top="5" Width="28" Height="28" Fill="#A9DFC3" />
+      <Path Data="M5.5 17a10 10 0 0 1 7-8" Stroke="White" StrokeThickness="2.6" StrokeLineCap="Round" />
+      <Ellipse Canvas.Left="23" Canvas.Top="1" Width="10" Height="10" Fill="#E3C56A" />
+      <Ellipse Canvas.Left="9.2" Canvas.Top="18.2" Width="3.6" Height="3.6" Fill="{StaticResource DarkGreen}" />
+      <Ellipse Canvas.Left="17.2" Canvas.Top="18.2" Width="3.6" Height="3.6" Fill="{StaticResource DarkGreen}" />
+      <Path Data="M12 24.5q3 2.6 6 0" Stroke="{StaticResource DarkGreen}" StrokeThickness="1.8" StrokeLineCap="Round" />
+    </Canvas>
+    <TextBlock Text="CleanerChan" FontSize="20" FontWeight="ExtraBold" Foreground="White" VerticalAlignment="Center" />
+  </StackPanel>
+</UserControl>

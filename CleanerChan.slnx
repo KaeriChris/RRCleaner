@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CleanerChan.App/CleanerChan.App.csproj" />
+    <Project Path="src/CleanerChan.Core/CleanerChan.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CleanerChan.App.Tests/CleanerChan.App.Tests.csproj" />
+    <Project Path="tests/CleanerChan.Core.Tests/CleanerChan.Core.Tests.csproj" />
+  </Folder>
+</Solution>

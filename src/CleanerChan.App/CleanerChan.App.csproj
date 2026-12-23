@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>CleanerChan</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\CleanerChan.ico</ApplicationIcon>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
+    <!-- Native code starts faster, needs no installed .NET and unpacks nothing to the temp folder. -->
+    <PublishAot>true</PublishAot>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.HarfBuzz" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Win32" Version="12.2.2" />
+    <!-- Comes with Avalonia and only sends usage data to its makers on every build. This keeps it out of the build. -->
+    <PackageReference Include="Avalonia.BuildServices" Version="12.0.0" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CleanerChan.Core\CleanerChan.Core.csproj" />
+    <InternalsVisibleTo Include="CleanerChan.App.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\Fonts\*.ttf" />
+    <AvaloniaResource Include="Assets\CleanerChan.ico" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" Link="THIRD-PARTY-NOTICES.txt" />
+  </ItemGroup>
+
+  <Target Name="AdjustPublishedFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <!-- Debug files of the native libraries, several times the size of the program. -->
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+
+      <!-- License texts, straight from the packages so that they always fit the version. -->
+      <NativePackage Include="@(NativeCopyLocalItems->'%(NuGetPackageId)')" />
+      <LicenseText Include="$(NuGetPackageRoot)$([System.String]::Copy('%(NativePackage.Identity)').ToLowerInvariant())/%(NativePackage.NuGetPackageVersion)/LICENSE"
+                   Name="%(NativePackage.Identity)" />
+      <LicenseText Include="$(NuGetPackageRoot)$([System.String]::Copy('%(NativePackage.Identity)').ToLowerInvariant())/%(NativePackage.NuGetPackageVersion)/THIRD-PARTY-NOTICES.txt"
+                   Name="%(NativePackage.Identity)" />
+      <LicenseText Include="$(NetCoreRoot)/ThirdPartyNotices.txt" Name="dotnet" />
+      <LicenseText Remove="@(LicenseText)" Condition="!Exists('%(FullPath)')" />
+      <ResolvedFileToPublish Include="@(LicenseText)" RelativePath="licenses/%(LicenseText.Name).txt"
+                             CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+</Project>

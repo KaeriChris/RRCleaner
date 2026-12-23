@@ -1,0 +1,217 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Text -->
+  <Style Selector="TextBlock">
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.h1">
+    <Setter Property="FontSize" Value="34" />
+    <Setter Property="FontWeight" Value="ExtraBold" />
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
+  </Style>
+  <Style Selector="TextBlock.h2">
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
+  </Style>
+  <Style Selector="TextBlock.strong">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.small">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Foreground" Value="{StaticResource Muted}" />
+  </Style>
+  <Style Selector="TextBlock.lead">
+    <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    <Setter Property="MaxWidth" Value="560" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+
+  <!-- Areas -->
+  <Style Selector="Border.row">
+    <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="0,9" />
+  </Style>
+  <Style Selector="Border.pastel, Border.notice, Border.grey">
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="16,12" />
+  </Style>
+  <Style Selector="Border.pastel">
+    <Setter Property="Background" Value="{StaticResource Pastel}" />
+  </Style>
+  <Style Selector="Border.notice">
+    <Setter Property="Background" Value="{StaticResource NoticeYellow}" />
+  </Style>
+  <Style Selector="Border.grey">
+    <Setter Property="Background" Value="{StaticResource LightGrey}" />
+  </Style>
+  <Style Selector="Border.white">
+    <Setter Property="Background" Value="White" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="14,11" />
+  </Style>
+  <Style Selector="Border.bottom">
+    <Setter Property="DockPanel.Dock" Value="Bottom" />
+    <Setter Property="Background" Value="{StaticResource BarYellow}" />
+    <Setter Property="Padding" Value="44,14" />
+  </Style>
+
+  <!-- Buttons -->
+  <Style Selector="Button">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="Padding" Value="16,0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="Background" Value="White" />
+    <Setter Property="BorderBrush" Value="{StaticResource InputLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource LightGrey}" />
+    <Setter Property="BorderBrush" Value="{StaticResource InputLine}" />
+  </Style>
+  <Style Selector="Button.primary">
+    <Setter Property="Background" Value="{StaticResource DarkGreen}" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="26,0" />
+  </Style>
+  <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                   Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#0A6642" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource DarkGreen}" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+  <Style Selector="Button.soft">
+    <Setter Property="Background" Value="{StaticResource Pastel}" />
+    <Setter Property="Foreground" Value="{StaticResource DarkGreen}" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Button.soft:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#D3EBDD" />
+    <Setter Property="Foreground" Value="{StaticResource DarkGreen}" />
+  </Style>
+  <Style Selector="Button.link">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource DarkGreen}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="FontSize" Value="14" />
+  </Style>
+  <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource Pastel}" />
+    <Setter Property="Foreground" Value="{StaticResource DarkGreen}" />
+  </Style>
+  <Style Selector="Button.link:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource Muted}" />
+  </Style>
+  <Style Selector="Button.active">
+    <Setter Property="Background" Value="{StaticResource DarkGreen}" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="BorderBrush" Value="{StaticResource DarkGreen}" />
+  </Style>
+  <Style Selector="Button.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource DarkGreen}" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.menu">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Button.menu:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#1F6549" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.menu:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="#8FB5A3" />
+  </Style>
+  <Style Selector="Button.menu.current /template/ ContentPresenter#PART_ContentPresenter,
+                   Button.menu.current:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource MenuYellow}" />
+    <Setter Property="Foreground" Value="{StaticResource Ink}" />
+  </Style>
+
+  <!-- Small round button that shows or hides an explanation -->
+  <Style Selector="ToggleButton.info">
+    <Setter Property="Width" Value="44" />
+    <Setter Property="Height" Value="44" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="8">
+          <Panel Width="22" Height="22">
+            <Ellipse Fill="{StaticResource Pastel}" Stroke="{StaticResource DarkGreen}" StrokeThickness="1.5" />
+            <Path Stroke="{StaticResource DarkGreen}" StrokeThickness="2" StrokeLineCap="Round"
+                  Data="M11 10v5.5 M11 6.8v0.01" />
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ToggleButton.info:pointerover, ToggleButton.info:checked">
+    <Setter Property="Background" Value="{StaticResource Pastel}" />
+  </Style>
+
+  <!-- Header of a group in the preview -->
+  <Style Selector="ToggleButton.group">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Header" Background="Transparent" Padding="0,12">
+          <ContentPresenter Content="{TemplateBinding Content}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ToggleButton.group:pointerover /template/ Border#Header">
+    <Setter Property="Background" Value="{StaticResource LightGrey}" />
+  </Style>
+  <Style Selector="Border.cookies">
+    <Setter Property="BorderBrush" Value="{StaticResource InputLine}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+  <Style Selector="Path.chevron.open">
+    <Setter Property="RenderTransform" Value="rotate(180deg)" />
+  </Style>
+  <Style Selector="Border.site">
+    <Setter Property="Padding" Value="14,0" />
+  </Style>
+  <Style Selector="Border.site.selected">
+    <Setter Property="Background" Value="{StaticResource Pastel}" />
+  </Style>
+
+  <!-- Input -->
+  <Style Selector="CheckBox">
+    <Setter Property="Padding" Value="12,0,0,0" />
+  </Style>
+  <Style Selector="CheckBox:disabled TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource Muted}" />
+  </Style>
+  <Style Selector="TextBox, ComboBox">
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Background" Value="White" />
+    <Setter Property="BorderBrush" Value="{StaticResource InputLine}" />
+  </Style>
+  <Style Selector="TextBox">
+    <Setter Property="PlaceholderForeground" Value="#5E6D66" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+</Styles>

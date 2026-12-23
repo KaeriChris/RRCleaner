@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CleanerChan.App.ViewModels"
+             x:Class="CleanerChan.App.Views.CleaningView" x:DataType="vm:CleaningViewModel">
+  <Panel>
+
+    <StackPanel IsVisible="{Binding IsCleaning}" VerticalAlignment="Center" Margin="44,32" Spacing="20">
+      <TextBlock Classes="h1" Text="Räume auf" />
+      <ProgressBar Height="40" CornerRadius="8" Maximum="1" Value="{Binding Progress}" AutomationProperties.Name="Fortschritt" />
+      <TextBlock Classes="lead" Text="{Binding CurrentStep}" />
+      <Button MinHeight="48" Command="{Binding Cancel}" IsEnabled="{Binding !IsCancelling}" Content="Abbrechen" />
+    </StackPanel>
+
+    <DockPanel IsVisible="{Binding !IsCleaning}">
+      <Border Classes="bottom">
+        <Button HorizontalAlignment="Right" Classes="primary" MinHeight="48" FontSize="16" Command="{Binding Close}" Content="Fertig" />
+      </Border>
+      <ScrollViewer>
+        <StackPanel Margin="44,32,44,28" Spacing="22">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="h1" Text="{Binding Title}" />
+            <TextBlock Classes="lead" Text="{Binding Summary}" />
+          </StackPanel>
+
+          <StackPanel Spacing="6" IsVisible="{Binding HasDeleted}">
+            <TextBlock Classes="h2" Text="Gelöscht" />
+            <ItemsControl ItemsSource="{Binding Deleted}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:DeletedRow">
+                  <Border Classes="row">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <Border Width="14" Height="14" CornerRadius="4" Margin="0,0,14,0" Background="{Binding Color}" />
+                      <StackPanel Grid.Column="1">
+                        <TextBlock Classes="strong" Text="{Binding Name}" />
+                        <TextBlock Classes="small" Text="{Binding Detail}" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="2" Classes="strong" FontSize="17" VerticalAlignment="Center" Text="{Binding Size}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <Border Classes="pastel" IsVisible="{Binding HasSkipped}">
+            <StackPanel Spacing="10">
+              <StackPanel>
+                <TextBlock Classes="h2" Text="Übersprungen" />
+                <TextBlock Classes="small" Text="Im Zweifel bleibt eine Datei stehen. Du musst nichts tun." />
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding Skipped}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:SkippedRow">
+                    <StackPanel>
+                      <TextBlock Text="{Binding Text}" />
+                      <TextBlock Classes="small" Text="{Binding Example}" ToolTip.Tip="{Binding Example}"
+                                 TextWrapping="NoWrap" TextTrimming="PathSegmentEllipsis"
+                                 IsVisible="{Binding Example, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Panel>
+</UserControl>
