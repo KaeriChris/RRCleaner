@@ -1,0 +1,71 @@
+# Prepares a release from the files of a finished CI run, so exactly the ZIP file that was tested gets released.
+# The result is a draft that only collaborators can see. Publishing it by hand on GitHub also creates the tag.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run-id:
+        description: Number of the CI run on main (from its address)
+        required: true
+      sha256:
+        description: SHA-256 checksum of the ZIP file that was tested
+        required: true
+
+permissions: {}
+
+concurrency: release
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run-id }}
+    steps:
+      - name: Check the run
+        id: run
+        env:
+          TESTED: ${{ inputs.sha256 }}
+        run: |
+          [[ $TESTED =~ ^[0-9a-fA-F]{64}$ ]] || { echo 'This is no SHA-256 checksum.'; exit 1; }
+          [[ $RUN_ID =~ ^[0-9]+$ ]] || { echo 'This is no number of a run.'; exit 1; }
+          run=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '[.path, .event, .head_branch, .conclusion] | join(" ")')
+          echo "$run"
+          [[ $run == '.github/workflows/ci.yml push main success' ]] || { echo 'This is no successful CI run on main.'; exit 1; }
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '"commit=" + .head_sha' >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.run.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          run-id: ${{ inputs.run-id }}
+          github-token: ${{ github.token }}
+          path: release
+          merge-multiple: true
+          # Otherwise the action unpacks the ZIP file.
+          skip-decompress: true
+      - name: Create the draft
+        env:
+          TESTED: ${{ inputs.sha256 }}
+          COMMIT: ${{ steps.run.outputs.commit }}
+        run: |
+          version=$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' Directory.Build.props)
+          zip="RRCleaner-$version.zip"
+          (cd release && sha256sum --check --strict "$zip.sha256")
+          # A repeated run keeps its number but builds a new ZIP file.
+          echo "${TESTED,,}  release/$zip" | sha256sum --check --strict
+          hash=$(cut -d ' ' -f 1 "release/$zip.sha256")
+          if gh api "repos/$GH_REPO/git/ref/tags/v$version" --silent 2> /dev/null; then
+            echo "Version $version is already released."
+            exit 1
+          fi
+          sed "s/{VERSION}/$version/g; s/{HASH}/$hash/g" .github/release.md > "$RUNNER_TEMP/release.md"
+          gh release create "v$version" --draft --target "$COMMIT" --title "RRCleaner $version" \
+            --notes-file "$RUNNER_TEMP/release.md" "release/$zip" "release/$zip.sha256"

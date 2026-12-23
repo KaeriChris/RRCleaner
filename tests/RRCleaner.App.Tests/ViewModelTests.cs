@@ -276,7 +276,7 @@ public class ViewModelTests
     public void Sizes_are_written_in_German(long bytes, string expected) => Assert.Equal(expected, Texts.Size(bytes));
 
     [Theory]
-    [InlineData("0.1.0", "Version 0.1.0")]
+    [InlineData("1.0.0", "Version 1.0.0")]
     [InlineData("1.0+", "Version 1.0")]
     [InlineData("1.0+2026-12-25", "Version 1.0")]
     [InlineData("1.0+2026-12-24", "Version 1.0, von heute")]

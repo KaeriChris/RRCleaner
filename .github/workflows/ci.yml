@@ -43,11 +43,23 @@ jobs:
           dotnet publish src/RRCleaner.App --runtime win-x64 --configuration Release --output artifacts/RRCleaner -p:ReleaseDate=$date
       - name: Publish the helper
         run: dotnet publish src/RRCleaner.Helper --runtime win-x64 --configuration Release --output artifacts/RRCleaner
+      # From here on everything happens with the ZIP file that users get.
+      - name: Pack the ZIP file
+        run: |
+          $name = "RRCleaner-$(dotnet msbuild src/RRCleaner.App -getProperty:Version).zip"
+          Compress-Archive artifacts/RRCleaner/* "artifacts/$name"
+          $hash = (Get-FileHash "artifacts/$name").Hash.ToLowerInvariant()
+          Set-Content "artifacts/$name.sha256" "$hash  $name`n" -NoNewline
+          Write-Host "$hash  $name"
+          Expand-Archive "artifacts/$name" artifacts/unpacked
+          "ZIP=artifacts/$name" >> $env:GITHUB_ENV
+      - name: Scan for viruses
+        run: ./tests/scan.ps1 $env:ZIP
       - name: Check the helper
-        run: ./tests/check-helper.ps1 artifacts/RRCleaner
+        run: ./tests/check-helper.ps1 artifacts/unpacked
       - name: Check that the program starts
         run: |
-          $app = Start-Process artifacts/RRCleaner/RRCleaner.exe -PassThru
+          $app = Start-Process artifacts/unpacked/RRCleaner.exe -PassThru
           foreach ($i in 1..30) {
             Start-Sleep -Seconds 1
             $app.Refresh()
@@ -65,6 +77,11 @@ jobs:
           Write-Host $version
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: RRCleaner-win-x64
-          path: artifacts/RRCleaner
+          path: ${{ env.ZIP }}
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.ZIP }}.sha256
+          archive: false
           if-no-files-found: error
