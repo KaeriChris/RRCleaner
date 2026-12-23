@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using RRCleaner.Core.Windows;
 
 namespace RRCleaner.Core.Tests;
@@ -43,6 +45,23 @@ public sealed class TestFolder : IDisposable
         return path;
     }
 
+    /// <summary>Nobody can list the folder until the result is disposed.</summary>
+    public IDisposable Lock(string relativePath)
+    {
+        var folder = new DirectoryInfo(PathOf(relativePath));
+        var everyone = new SecurityIdentifier(WellKnownSidType.WorldSid, null);
+        var rule = new FileSystemAccessRule(everyone, FileSystemRights.ListDirectory, AccessControlType.Deny);
+        Change(access => access.AddAccessRule(rule));
+        return new Restorer(() => Change(access => access.RemoveAccessRule(rule)));
+
+        void Change(Action<DirectorySecurity> change)
+        {
+            var access = folder.GetAccessControl();
+            change(access);
+            folder.SetAccessControl(access);
+        }
+    }
+
     /// <summary>Everything that is there, relative to the root.</summary>
     public IEnumerable<string> List() => Directory
         .EnumerateFileSystemEntries(Root, "*", SearchOption.AllDirectories)
@@ -60,6 +79,11 @@ public sealed class TestFolder : IDisposable
 
         Directory.Delete(Root, recursive: true);
     }
+}
+
+internal sealed class Restorer(Action restore) : IDisposable
+{
+    public void Dispose() => restore();
 }
 
 internal sealed class ShiftedTime(TimeSpan offset) : TimeProvider

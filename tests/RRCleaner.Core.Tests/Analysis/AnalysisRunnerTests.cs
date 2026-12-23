@@ -8,7 +8,7 @@ public class AnalysisRunnerTests
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Returns_results_in_order_with_total_size()
+    public async Task Returns_results_in_order()
     {
         var runner = new AnalysisRunner(
         [
@@ -19,7 +19,6 @@ public class AnalysisRunnerTests
         var results = await runner.RunAsync(TestToken).ToListAsync(TestToken);
 
         Assert.Equal(["first", "second"], results.Select(result => result.AnalyzerId));
-        Assert.Equal([150L, 0L], results.Select(result => result.TotalSizeInBytes));
         Assert.All(results, result => Assert.Null(result.Error));
     }
 

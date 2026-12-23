@@ -26,14 +26,14 @@ internal static partial class KnownFolder
     public static readonly Guid SavedGames = new("4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4");
     public static readonly Guid OneDrive = new("A52BBA46-E9E1-435F-B3D9-28DAA648C0F6");
 
-    // Returns the path even if the folder does not exist or cannot be reached at the moment.
+    // Returns the path even if the folder does not exist or cannot be reached at the moment. An account that has never
+    // been used lacks some of them.
     private const uint DoNotVerify = 0x4000;
 
-    public static string GetPath(Guid id)
-    {
-        Marshal.ThrowExceptionForHR(SHGetKnownFolderPath(id, 0, 0, out var path));
-        return Take(path)!;
-    }
+    /// <summary>The folder itself may be missing.</summary>
+    /// <exception cref="IOException">Windows does not know the path.</exception>
+    public static string GetPath(Guid id) =>
+        FindPath(id) ?? throw new IOException($"Windows does not know the folder {id}.");
 
     /// <summary>Returns null if this computer has no such folder.</summary>
     public static string? FindPath(Guid id)

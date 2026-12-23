@@ -139,3 +139,6 @@ internal sealed class MainViewModel : ViewModel
 
 /// <summary>Replaces everything else if the program runs with administrator rights.</summary>
 internal sealed class ElevatedViewModel : ViewModel;
+
+/// <summary>Shown if the program is already running.</summary>
+internal sealed class AlreadyRunningViewModel : ViewModel;

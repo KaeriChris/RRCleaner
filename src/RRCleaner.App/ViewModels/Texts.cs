@@ -54,6 +54,7 @@ internal static class Texts
             SkipReason.Changed => $"{items}, seit der Vorschau verändert",
             SkipReason.Missing => $"{items}, schon nicht mehr da",
             SkipReason.InUse => $"{items}, von einem anderen Programm geöffnet",
+            SkipReason.PartOfUsedFolder => $"{items}, gehört zu einem Ordner, in dem etwas benutzt wird oder nicht prüfbar ist",
             SkipReason.BrowserRunning => $"{items}, weil der Browser läuft",
             SkipReason.PartOfDatabase => $"{items}, gehört zu einer Datenbank, von der ein anderer Teil bleibt",
             SkipReason.NotEmpty => $"{Count(count, "Ordner", "Ordner")}, noch nicht leer",

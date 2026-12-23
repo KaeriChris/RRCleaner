@@ -13,7 +13,15 @@ internal sealed record CookieFiles(DirectoryEntry Database, bool HasPendingChang
     /// <exception cref="IOException">The database does not exist, or a file cannot be read.</exception>
     public static CookieFiles Read(CookieStore store, IEnumerable<DirectoryEntry> folderContent)
     {
-        var files = folderContent.ToDictionary(file => file.Name, StringComparer.OrdinalIgnoreCase);
+        var files = new Dictionary<string, DirectoryEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in folderContent)
+        {
+            if (!files.TryAdd(file.Name, file))
+            {
+                throw new IOException("The folder tells upper and lower case apart.");
+            }
+        }
+
         if (!files.TryGetValue(store.FileName, out var database))
         {
             throw new FileNotFoundException();

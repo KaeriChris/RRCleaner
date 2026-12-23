@@ -25,6 +25,21 @@ public sealed class BrowserProfileFinderTests : IDisposable
     }
 
     [Fact]
+    public void Finds_nothing_in_unreadable_folders()
+    {
+        _folder.AddFile($@"{UserData}\Default\Preferences");
+        _folder.AddFile(@"Roaming\Mozilla\Firefox\Profiles\a.default\prefs.js");
+        using (_folder.Lock(UserData))
+        using (_folder.Lock(@"Roaming\Mozilla\Firefox\Profiles"))
+        {
+            Assert.Empty(_finder.Find(Browser.Chrome));
+            Assert.Empty(_finder.Find(Browser.Firefox));
+        }
+
+        Assert.Single(_finder.Find(Browser.Chrome));
+    }
+
+    [Fact]
     public void Finds_chromium_profiles_with_their_names()
     {
         _folder.AddFile($@"{UserData}\Default\Preferences");

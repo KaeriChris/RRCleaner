@@ -6,7 +6,7 @@ namespace RRCleaner.Core.Browsers;
 /// <summary>Finds the profiles of the regular (stable) versions of the supported browsers.</summary>
 public sealed class BrowserProfileFinder(UserFolders folders)
 {
-    /// <summary>Returns no profiles if the browser has never been used.</summary>
+    /// <summary>Returns no profiles if the browser has never been used or its folder cannot be read.</summary>
     public IReadOnlyList<BrowserProfile> Find(Browser browser) => browser switch
     {
         Browser.Chrome => FindChromium(browser, @"Google\Chrome\User Data"),
@@ -45,17 +45,12 @@ public sealed class BrowserProfileFinder(UserFolders folders)
     private static List<BrowserProfile> FindChromium(
         Browser browser, string userData, Func<string, IReadOnlyList<string>> getCacheFolders)
     {
-        if (!Directory.Exists(userData))
-        {
-            return [];
-        }
-
         // Folders are taken from the disk and not from "Local State", so that a manipulated file cannot
         // point to a folder elsewhere.
         var names = ReadChromiumProfileNames(Path.Join(userData, "Local State"));
         return
         [
-            .. from folder in Directory.EnumerateDirectories(userData)
+            .. from folder in ListFolders(userData)
                let folderName = Path.GetFileName(folder)
                where folderName is not ("System Profile" or "Guest Profile")
                    && File.Exists(Path.Join(folder, "Preferences"))
@@ -65,6 +60,18 @@ public sealed class BrowserProfileFinder(UserFolders folders)
                    folder,
                    getCacheFolders(folder)),
         ];
+    }
+
+    private static string[] ListFolders(string path)
+    {
+        try
+        {
+            return Directory.GetDirectories(path);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     private static Dictionary<string, string> ReadChromiumProfileNames(string localState)
@@ -110,15 +117,10 @@ public sealed class BrowserProfileFinder(UserFolders folders)
     {
         const string RelativePath = @"Mozilla\Firefox\Profiles";
         var profiles = Path.Join(folders.RoamingAppData, RelativePath);
-        if (!Directory.Exists(profiles))
-        {
-            return [];
-        }
-
         // Firefox keeps the cache apart from the profile data, in a folder of the same name under Local.
         return
         [
-            .. from folder in Directory.EnumerateDirectories(profiles)
+            .. from folder in ListFolders(profiles)
                where File.Exists(Path.Join(folder, "prefs.js"))
                let folderName = Path.GetFileName(folder)
                select new BrowserProfile(

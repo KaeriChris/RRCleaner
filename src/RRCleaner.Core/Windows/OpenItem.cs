@@ -118,7 +118,10 @@ internal sealed unsafe partial class OpenItem : IDisposable
         Open(name, ReadData | ReadAttributes | Synchronize, FileShare.ReadWrite, NonDirectoryFile);
 
     /// <summary>Fails if any other program has the file open or runs it. Opens it only for a moment.</summary>
-    public void CheckUnused(string name)
+    /// <param name="allowsReadOnly">
+    /// Windows does not tell whether a read-only file runs as a program. True accepts that, false makes it fail.
+    /// </param>
+    public void CheckUnused(string name, bool allowsReadOnly)
     {
         const int AccessDenied = 5;
         try
@@ -126,7 +129,7 @@ internal sealed unsafe partial class OpenItem : IDisposable
             // Windows refuses write access to a program that is running. Nothing is written.
             Open(name, ReadAttributes | Synchronize | Delete | WriteData, FileShare.None, NonDirectoryFile).Dispose();
         }
-        catch (Win32Exception error) when (error.NativeErrorCode == AccessDenied)
+        catch (Win32Exception error) when (allowsReadOnly && error.NativeErrorCode == AccessDenied)
         {
             // Read-only files cannot be opened for writing, but Windows can still delete them.
             OpenFile(name).Dispose();
