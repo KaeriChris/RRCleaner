@@ -1,4 +1,4 @@
-CleanerChan contains the following third-party components.
+RRCleaner contains the following third-party components.
 The folder "licenses" next to the program holds the texts for Skia, HarfBuzz, ANGLE and
 for the components of .NET.
 

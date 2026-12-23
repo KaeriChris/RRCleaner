@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RRCleaner.App/RRCleaner.App.csproj" />
+    <Project Path="src/RRCleaner.Core/RRCleaner.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RRCleaner.App.Tests/RRCleaner.App.Tests.csproj" />
+    <Project Path="tests/RRCleaner.Core.Tests/RRCleaner.Core.Tests.csproj" />
+  </Folder>
+</Solution>

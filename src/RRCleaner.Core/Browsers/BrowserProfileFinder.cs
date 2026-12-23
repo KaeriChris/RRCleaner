@@ -1,0 +1,138 @@
+using System.Text.Json;
+using RRCleaner.Core.Windows;
+
+namespace RRCleaner.Core.Browsers;
+
+/// <summary>Finds the profiles of the regular (stable) versions of the supported browsers.</summary>
+public sealed class BrowserProfileFinder(UserFolders folders)
+{
+    /// <summary>Returns no profiles if the browser has never been used.</summary>
+    public IReadOnlyList<BrowserProfile> Find(Browser browser) => browser switch
+    {
+        Browser.Chrome => FindChromium(browser, @"Google\Chrome\User Data"),
+        Browser.Edge => FindChromium(browser, @"Microsoft\Edge\User Data"),
+        Browser.Brave => FindChromium(browser, @"BraveSoftware\Brave-Browser\User Data"),
+        Browser.Firefox => FindFirefox(),
+        Browser.Vivaldi => FindChromium(browser, @"Vivaldi\User Data"),
+        Browser.Opera => FindOpera(browser, "Opera Stable"),
+        Browser.OperaGx => FindOpera(browser, "Opera GX Stable"),
+        _ => throw new ArgumentOutOfRangeException(nameof(browser)),
+    };
+
+    private List<BrowserProfile> FindChromium(Browser browser, string relativePath) => FindChromium(
+        browser,
+        Path.Join(folders.LocalAppData, relativePath),
+        folder => [Path.Join(folder, "Cache"), Path.Join(folder, "Code Cache"), Path.Join(folder, "GPUCache")]);
+
+    // Opera keeps the large caches apart from the profile data, in a folder of the same name under Local.
+    private List<BrowserProfile> FindOpera(Browser browser, string folderName)
+    {
+        var relativePath = Path.Join("Opera Software", folderName);
+        return FindChromium(browser, Path.Join(folders.RoamingAppData, relativePath), folder =>
+        {
+            var local = Path.Join(folders.LocalAppData, relativePath, Path.GetFileName(folder));
+            return
+            [
+                Path.Join(local, "Cache"),
+                Path.Join(local, "System Cache"),
+                Path.Join(folder, "Code Cache"),
+                Path.Join(folder, "GPUCache"),
+            ];
+        });
+    }
+
+    /// <param name="getCacheFolders">Gets the folder of a profile.</param>
+    private static List<BrowserProfile> FindChromium(
+        Browser browser, string userData, Func<string, IReadOnlyList<string>> getCacheFolders)
+    {
+        if (!Directory.Exists(userData))
+        {
+            return [];
+        }
+
+        // Folders are taken from the disk and not from "Local State", so that a manipulated file cannot
+        // point to a folder elsewhere.
+        var names = ReadChromiumProfileNames(Path.Join(userData, "Local State"));
+        return
+        [
+            .. from folder in Directory.EnumerateDirectories(userData)
+               let folderName = Path.GetFileName(folder)
+               where folderName is not ("System Profile" or "Guest Profile")
+                   && File.Exists(Path.Join(folder, "Preferences"))
+               select new BrowserProfile(
+                   browser,
+                   names.GetValueOrDefault(folderName, folderName),
+                   folder,
+                   getCacheFolders(folder)),
+        ];
+    }
+
+    private static Dictionary<string, string> ReadChromiumProfileNames(string localState)
+    {
+        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using var stream = new FileStream(
+                localState, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var json = JsonDocument.Parse(stream);
+            if (TryGetObject(json.RootElement, "profile", out var profile)
+                && TryGetObject(profile, "info_cache", out var profiles))
+            {
+                foreach (var entry in profiles.EnumerateObject())
+                {
+                    if (entry.Value.ValueKind == JsonValueKind.Object
+                        && entry.Value.TryGetProperty("name", out var name)
+                        && name.ValueKind == JsonValueKind.String
+                        && name.GetString() is { Length: > 0 } text)
+                    {
+                        names[entry.Name] = text;
+                    }
+                }
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            // The names are only for display. The folder names serve as a fallback.
+        }
+
+        return names;
+
+        static bool TryGetObject(JsonElement parent, string name, out JsonElement value)
+        {
+            value = default;
+            return parent.ValueKind == JsonValueKind.Object
+                && parent.TryGetProperty(name, out value)
+                && value.ValueKind == JsonValueKind.Object;
+        }
+    }
+
+    private List<BrowserProfile> FindFirefox()
+    {
+        const string RelativePath = @"Mozilla\Firefox\Profiles";
+        var profiles = Path.Join(folders.RoamingAppData, RelativePath);
+        if (!Directory.Exists(profiles))
+        {
+            return [];
+        }
+
+        // Firefox keeps the cache apart from the profile data, in a folder of the same name under Local.
+        return
+        [
+            .. from folder in Directory.EnumerateDirectories(profiles)
+               where File.Exists(Path.Join(folder, "prefs.js"))
+               let folderName = Path.GetFileName(folder)
+               select new BrowserProfile(
+                   Browser.Firefox,
+                   GetFirefoxProfileName(folderName),
+                   folder,
+                   [Path.Join(folders.LocalAppData, RelativePath, folderName, "cache2")]),
+        ];
+    }
+
+    // Folder names look like "a1b2c3d4.default-release": a random part, then the profile name.
+    private static string GetFirefoxProfileName(string folderName)
+    {
+        var name = folderName[(folderName.IndexOf('.', StringComparison.Ordinal) + 1)..];
+        return name.Length > 0 ? name : folderName;
+    }
+}

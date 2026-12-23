@@ -2,7 +2,7 @@
 
 Diese Regeln gelten für jeden Code, der Dateien oder Ordner löscht, einzelne Browsereinträge entfernt oder Windows-Einstellungen ändert, in der Oberfläche und im Helfer mit Adminrechten. Ein Pull Request, der eine Regel verletzt, wird nicht gemergt. Ausnahmen werden zuerst hier geändert und brauchen eine Freigabe des Projektinhabers.
 
-Welche Ziele CleanerChan reinigt, steht nicht hier. Ein Ziel kommt nur dazu, wenn es alle Regeln einhält. Die Registry ist nur für die Windows-Schalter in Abschnitt E geöffnet. Sonst schreibt und löscht CleanerChan dort nichts.
+Welche Ziele RRCleaner reinigt, steht nicht hier. Ein Ziel kommt nur dazu, wenn es alle Regeln einhält. Die Registry ist nur für die Windows-Schalter in Abschnitt E geöffnet. Sonst schreibt und löscht RRCleaner dort nichts.
 
 ## Wovor die Regeln schützen
 
@@ -23,7 +23,7 @@ Welche Ziele CleanerChan reinigt, steht nicht hier. Ein Ziel kommt nur dazu, wen
 | Profil und Schlüssel | `NTUSER.DAT*`, `UsrClass.dat*`, `.ssh`, `.gnupg`, die Ordner `Protect`, `Crypto`, `Credentials` und `Vault` unter `Microsoft` in AppData |
 | E-Mail | `*.pst`, `*.ost` |
 | Browser | Passwörter und Schlüssel (`Login Data*`, `Local State`, `logins*`, `signons.sqlite*`, `key3.db`, `key4.db*`), Lesezeichen (`Bookmarks*`, `places.sqlite*`), Einstellungen (`Preferences`, `Secure Preferences`, `prefs.js`), Daten von Erweiterungen |
-| CleanerChan | eigener Programmordner |
+| RRCleaner | eigener Programmordner |
 
 `WinSxS` und `Installer` sind keine Reste: Von Hand gelöschte Dateien können dazu führen, dass Windows [nicht mehr startet](https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/clean-up-the-winsxs-folder) oder Programme sich [nicht mehr aktualisieren oder entfernen](https://learn.microsoft.com/en-us/troubleshoot/windows-client/application-management/missing-windows-installer-cache) lassen.
 
@@ -68,7 +68,7 @@ Ordner-Handles bleiben offen, bis der Inhalt abgearbeitet ist, und werden mit `F
 
 **B11. Datenbanken nur vollständig.** Das gilt für das Löschen ganzer Dateien, für einzelne Einträge gilt Abschnitt D. SQLite-Dateien wie `Cookies` werden nur zusammen mit `-wal`, `-shm` und `-journal` gelöscht. Ist eine davon gesperrt, bleiben alle stehen. Fehlende Begleitdateien können die Datenbank [beschädigen](https://sqlite.org/howtocorrupt.html).
 
-**B12. Windows-Funktionen.** Manche Ziele räumt Windows selbst auf, etwa Papierkorb oder Komponentenspeicher. Erlaubt sind nur dokumentierte Schnittstellen und Windows-Programme mit vollem Pfad aus `System32` und festen Parametern. B2 bis B7 kann CleanerChan dort nicht durchsetzen, deshalb nennt die Vorschau genau, was Windows löschen wird.
+**B12. Windows-Funktionen.** Manche Ziele räumt Windows selbst auf, etwa Papierkorb oder Komponentenspeicher. Erlaubt sind nur dokumentierte Schnittstellen und Windows-Programme mit vollem Pfad aus `System32` und festen Parametern. B2 bis B7 kann RRCleaner dort nicht durchsetzen, deshalb nennt die Vorschau genau, was Windows löschen wird.
 
 Für den Papierkorb gilt zusätzlich:
 
@@ -76,7 +76,7 @@ Für den Papierkorb gilt zusätzlich:
 - Die Vorschau nennt jeden Eintrag mit ursprünglichem Pfad und Größe. Ein Ordner steht dort als ein Eintrag „samt Inhalt“, eine unbekannte Größe als unbekannt.
 - Windows leert ihn nur je Laufwerk und im Ganzen. Das Laufwerk bleibt stehen, wenn ein Eintrag fehlt, dazugekommen ist, zu einer Ausnahme gehört oder geöffnet ist, oder wenn Windows mehr zählt als auflistet.
 - Als gelöscht zählt nur, was danach weder in der Liste noch auf der Platte ist.
-- Restrisiko: Was in dem Moment zwischen der letzten Prüfung und dem Leeren in den Papierkorb kommt, wird mitgelöscht. Änderungen innerhalb eines schon gelöschten Ordners erkennt CleanerChan nicht.
+- Restrisiko: Was in dem Moment zwischen der letzten Prüfung und dem Leeren in den Papierkorb kommt, wird mitgelöscht. Änderungen innerhalb eines schon gelöschten Ordners erkennt RRCleaner nicht.
 
 **B13. Fehler und Abbruch.** Ein Fehler betrifft nur den einzelnen Eintrag. Im Zweifel bleibt er stehen. Abbrechen wirkt vor dem nächsten Eintrag. Das Ergebnis nennt Gelöschtes, Übersprungenes und den Grund und zählt nur tatsächlich Gelöschtes.
 
@@ -102,7 +102,7 @@ Für den Papierkorb gilt zusätzlich:
 
 ## D. Einzelne Browsereinträge löschen
 
-Cookies und gespeicherte Logins lassen sich nach Website löschen, der Rest bleibt. Dabei ändert CleanerChan eine Datei, statt sie zu löschen. Diese Regeln gelten zusätzlich zu A und B.
+Cookies und gespeicherte Logins lassen sich nach Website löschen, der Rest bleibt. Dabei ändert RRCleaner eine Datei, statt sie zu löschen. Diese Regeln gelten zusätzlich zu A und B.
 
 **D1. Nur in der Oberfläche.** Browserdaten liegen im Benutzerprofil. Der Helfer fasst sie nie an.
 
@@ -120,12 +120,12 @@ Login-Dateien werden auch bei „Alle auswählen“ nie als Ganzes gelöscht. `L
 
 - Vorschau und Löschen umfassen immer alle drei Dateien, egal welche gerade aktiv ist. Ein Login, der in mehreren steht, zählt einmal.
 - Zuerst werden alle vorhandenen Dateien geprüft. Ist eine gesperrt, unbekannt oder nach D8 nicht änderbar, bleiben alle unverändert.
-- Gelingt danach nur ein Teil, meldet CleanerChan den Login als nicht vollständig gelöscht.
+- Gelingt danach nur ein Teil, meldet RRCleaner den Login als nicht vollständig gelöscht.
 - Beide Speicher führen eine Liste geleakter Passwörter ohne Website (`breachesL`, `potentiallyVulnerablePasswords`). Bei einzelnen Websites bleibt sie stehen, und die Oberfläche weist darauf hin. Nur „Alle auswählen“ leert sie.
 
 **D3. Browser ganz beendet.** Schon die Vorschau liest nur, wenn kein Prozess des Browsers läuft, auch nicht im Hintergrund. Vor dem Ändern wird erneut geprüft und die Datenbank exklusiv gesperrt (`BEGIN EXCLUSIVE`). Eine Datei, die sich öffnen lässt, beweist nicht, dass der Browser beendet ist. Ist die Lage unklar, passiert nichts.
 
-**D4. Geheimnisse nie lesen.** Abgefragt werden nur Website, Anzahl und die Angaben, die D6 und D8 brauchen. Cookie-Werte, Benutzernamen und Passwörter werden aus Datenbanken nie abgefragt. `logins.json` muss CleanerChan ganz einlesen, wertet darin aber nur dieselben Angaben aus. Websites stehen nie in Protokollen oder Fehlermeldungen, denn sie verraten das Surfverhalten.
+**D4. Geheimnisse nie lesen.** Abgefragt werden nur Website, Anzahl und die Angaben, die D6 und D8 brauchen. Cookie-Werte, Benutzernamen und Passwörter werden aus Datenbanken nie abgefragt. `logins.json` muss RRCleaner ganz einlesen, wertet darin aber nur dieselben Angaben aus. Websites stehen nie in Protokollen oder Fehlermeldungen, denn sie verraten das Surfverhalten.
 
 **D5. Keine Kopien.** Von Cookie- und Login-Dateien wird keine Sicherung oder Arbeitskopie angelegt, auch nicht für die Vorschau. Wer sie bekommt, hat unter Umständen Zugang zu Konten. Vor Fehlern schützen stattdessen die Transaktion in D9 und das Ersetzen in D10.
 
@@ -133,7 +133,7 @@ Login-Dateien werden auch bei „Alle auswählen“ nie als Ganzes gelöscht. `L
 
 **D7. Nichts ohne klare Auswahl.** Weder Cookies noch Logins sind vorausgewählt. Vor dem Löschen von Logins folgt immer eine eigene Bestätigung mit der Anzahl und dem Hinweis, dass die Passwörter endgültig weg sind.
 
-**D8. Logins nur ohne Synchronisierung.** Der Browser erfährt vom Löschen nichts, der Login kann deshalb aus dem Konto zurückkommen. Sobald ein Profil Spuren einer Synchronisierung zeigt oder die Prüfung nicht eindeutig ist, zeigt CleanerChan Logins nur an und verweist auf den Passwortmanager des Browsers. Spuren sind bei Chromium Einträge in [`sync_model_metadata` oder `sync_entities_metadata`](https://github.com/chromium/chromium/blob/main/components/password_manager/core/browser/password_store/login_database.cc), bei Firefox [`sync.lastSync`, `everSynced`, `deleted`](https://github.com/mozilla-firefox/firefox/blob/main/toolkit/components/passwordmgr/storage-json.sys.mjs) oder ein Eintrag des Firefox-Kontos. In [`logins.db`](https://github.com/mozilla/application-services/blob/main/components/logins/src/schema.rs) sind es Zeilen in `loginsM` oder `loginsSyncMeta` sowie in `loginsL` ein `is_deleted` ungleich 0 oder ein `sync_status` ungleich 2 (nie synchronisiert). Löschmarken für die Synchronisierung schreibt CleanerChan nie.
+**D8. Logins nur ohne Synchronisierung.** Der Browser erfährt vom Löschen nichts, der Login kann deshalb aus dem Konto zurückkommen. Sobald ein Profil Spuren einer Synchronisierung zeigt oder die Prüfung nicht eindeutig ist, zeigt RRCleaner Logins nur an und verweist auf den Passwortmanager des Browsers. Spuren sind bei Chromium Einträge in [`sync_model_metadata` oder `sync_entities_metadata`](https://github.com/chromium/chromium/blob/main/components/password_manager/core/browser/password_store/login_database.cc), bei Firefox [`sync.lastSync`, `everSynced`, `deleted`](https://github.com/mozilla-firefox/firefox/blob/main/toolkit/components/passwordmgr/storage-json.sys.mjs) oder ein Eintrag des Firefox-Kontos. In [`logins.db`](https://github.com/mozilla/application-services/blob/main/components/logins/src/schema.rs) sind es Zeilen in `loginsM` oder `loginsSyncMeta` sowie in `loginsL` ein `is_deleted` ungleich 0 oder ein `sync_status` ungleich 2 (nie synchronisiert). Löschmarken für die Synchronisierung schreibt RRCleaner nie.
 
 **D9. Ablauf bei SQLite.**
 
@@ -141,7 +141,7 @@ Login-Dateien werden auch bei „Alle auswählen“ nie als Ganzes gelöscht. `L
 2. Tabellen und Spalten prüfen. Fehlt etwas Erwartetes oder ist die Version unbekannt, nichts ändern und melden.
 3. `foreign_keys = ON` und `temp_store = MEMORY` setzen, beides vor der Transaktion. Ohne Fremdschlüssel bleiben bei Chromium Notizen zum gelöschten Passwort übrig.
 4. In einer Transaktion löschen. Stimmt die Anzahl nicht mit der Vorschau überein oder melden `integrity_check` oder `foreign_key_check` einen Fehler: `ROLLBACK`.
-5. Nach dem `COMMIT` [`VACUUM`](https://sqlite.org/lang_vacuum.html) ausführen, bei WAL-Datenbanken danach `wal_checkpoint(TRUNCATE)`. Erst dann sind die Werte wirklich aus der Datei verschwunden. In einem Versuch mit SQLite 3.55 blieben ohne `VACUUM` Reste lesbar, auch mit `secure_delete`. Scheitert dieser Schritt, meldet CleanerChan, dass Reste geblieben sein können.
+5. Nach dem `COMMIT` [`VACUUM`](https://sqlite.org/lang_vacuum.html) ausführen, bei WAL-Datenbanken danach `wal_checkpoint(TRUNCATE)`. Erst dann sind die Werte wirklich aus der Datei verschwunden. In einem Versuch mit SQLite 3.55 blieben ohne `VACUUM` Reste lesbar, auch mit `secure_delete`. Scheitert dieser Schritt, meldet RRCleaner, dass Reste geblieben sein können.
 
 **D10. Ablauf bei `logins.json`.** Unbekannte Felder bleiben erhalten. Die neue Fassung wird im selben Ordner in eine neue Datei geschrieben, geprüft und tauscht dann die alte in einem Schritt aus. Bei einem Fehler bleibt die alte Datei gültig und die neue wird gelöscht. Reste eines abgebrochenen Laufs werden beim nächsten Lauf entfernt. `logins-backup.json` wird genauso behandelt, weil dort dieselben Logins stehen.
 
@@ -149,7 +149,7 @@ Login-Dateien werden auch bei „Alle auswählen“ nie als Ganzes gelöscht. `L
 
 ## E. Windows-Schalter
 
-Schalter stellen Werbung, Datensammlung und ähnliche Windows-Funktionen ab. Nur dafür darf CleanerChan die Registry ändern.
+Schalter stellen Werbung, Datensammlung und ähnliche Windows-Funktionen ab. Nur dafür darf RRCleaner die Registry ändern.
 
 **E1. Feste Liste.** Jeder Schalter steht mit Schlüssel, Wertname, Typ, Zielwert und erlaubten Ausgangswerten fest im Code. Alles andere in der Registry bleibt gesperrt. Einzige Ausnahme ist der eigene Speicherort aus E6.
 
@@ -161,21 +161,21 @@ Schalter stellen Werbung, Datensammlung und ähnliche Windows-Funktionen ab. Nur
 
 **E5. Richtiger Benutzer.** Im Helfer kann `HKCU` zu einem anderen Konto gehören (C3). Er verwendet deshalb `HKEY_USERS\<SID>`. Die SID ermittelt er selbst über Windows aus der Sitzung, in der er läuft. Er übernimmt sie nie von der Oberfläche. Ist sie nicht eindeutig oder der Zweig nicht geladen, ändert er nichts.
 
-**E6. Vorherigen Zustand sichern.** Vor der ersten Änderung wird gespeichert, ob der Wert existierte, mit Typ und Inhalt. Erst wenn das gelungen ist, wird geändert. Der Helfer speichert unter `HKLM\SOFTWARE\CleanerChan`, wo nur Administratoren schreiben dürfen, die Oberfläche unter `HKCU\Software\CleanerChan`. Der Helfer liest nie eine Sicherung aus dem Benutzerbereich. Für Benutzerwerte gehört die SID zur Sicherung.
+**E6. Vorherigen Zustand sichern.** Vor der ersten Änderung wird gespeichert, ob der Wert existierte, mit Typ und Inhalt. Erst wenn das gelungen ist, wird geändert. Der Helfer speichert unter `HKLM\SOFTWARE\RRCleaner`, wo nur Administratoren schreiben dürfen, die Oberfläche unter `HKCU\Software\RRCleaner`. Der Helfer liest nie eine Sicherung aus dem Benutzerbereich. Für Benutzerwerte gehört die SID zur Sicherung.
 
 - Eine vorhandene Sicherung wird nicht überschrieben, solange der Schalter an ist.
 - Steht vor dem Einschalten ein Wert dort, der nicht zu den erlaubten Ausgangswerten gehört, wird nur angezeigt und nichts geändert.
 - Beim Zurückstellen wird die Sicherung gegen dieselbe Liste geprüft. Gab es den Wert vorher nicht, wird er gelöscht.
 - Hat inzwischen jemand anderes den Wert geändert, bleibt er stehen und die Abweichung wird gemeldet.
-- Nach dem Zurückstellen wird die Sicherung gelöscht. „Alles zurückstellen“ gibt es als eigene Funktion, weil CleanerChan keine Deinstallation hat.
+- Nach dem Zurückstellen wird die Sicherung gelöscht. „Alles zurückstellen“ gibt es als eigene Funktion, weil RRCleaner keine Deinstallation hat.
 
 **E7. Umleitungen nicht folgen.** Auch die Registry kennt [symbolische Links](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rrp/d5ce9dcc-1f90-4f5a-b076-cc1d2c9b4195). Schlüssel werden einzeln und relativ zum Elternschlüssel mit `REG_OPTION_OPEN_LINK` geöffnet. Ist einer davon ein Link, wird nichts geändert. Gelesen und geschrieben wird über dasselbe Handle, immer in der 64-Bit-Ansicht. `Microsoft.Win32.Registry` bietet diese Option nicht und ist zum Schreiben verboten.
 
 **E8. Ganz oder gar nicht.** Besteht ein Schalter aus mehreren Werten und einer scheitert, werden die anderen zurückgestellt. Danach wird jeder Wert zur Kontrolle neu gelesen.
 
-**E9. Verwaltete Geräte.** Gehört der Rechner zu einer [Domäne](https://learn.microsoft.com/windows/win32/api/lmjoin/nf-lmjoin-netgetjoininformation) oder wird er [zentral verwaltet](https://learn.microsoft.com/windows/win32/api/mdmregistration/nf-mdmregistration-isdeviceregisteredwithmanagement), zeigt CleanerChan den Zustand nur an. Das gilt auch, wenn sich das nicht feststellen lässt. Der Helfer prüft es selbst.
+**E9. Verwaltete Geräte.** Gehört der Rechner zu einer [Domäne](https://learn.microsoft.com/windows/win32/api/lmjoin/nf-lmjoin-netgetjoininformation) oder wird er [zentral verwaltet](https://learn.microsoft.com/windows/win32/api/mdmregistration/nf-mdmregistration-isdeviceregisteredwithmanagement), zeigt RRCleaner den Zustand nur an. Das gilt auch, wenn sich das nicht feststellen lässt. Der Helfer prüft es selbst.
 
-**E10. Ehrlich anzeigen.** Kein Schalter ist vorausgewählt. Der Zustand wird bei jedem Start neu gelesen, denn Windows-Updates können ihn ändern. CleanerChan stellt nichts von selbst erneut um. Jeder Schalter nennt Nebenwirkungen und ob Abmelden oder Neustart nötig ist. Beides löst CleanerChan nicht aus.
+**E10. Ehrlich anzeigen.** Kein Schalter ist vorausgewählt. Der Zustand wird bei jedem Start neu gelesen, denn Windows-Updates können ihn ändern. RRCleaner stellt nichts von selbst erneut um. Jeder Schalter nennt Nebenwirkungen und ob Abmelden oder Neustart nötig ist. Beides löst RRCleaner nicht aus.
 
 ## F. Pflichttests
 
