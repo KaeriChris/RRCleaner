@@ -25,6 +25,10 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
     private readonly ExclusionsViewModel _exclusions;
     private CancellationTokenSource _cancellation = new();
     private bool _withWindows;
+
+    /// <summary>Why there is no helper, as long as there is none.</summary>
+    private string _missingHelperReason = "weil du es ausgelassen hast";
+    private bool _isWindowsUnchecked;
     private ISystemHelper? _helper;
     private bool _isExpired;
     private bool _isChecking = true;
@@ -113,7 +117,9 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
         private set => Set(ref _currentStep, value);
     }
 
-    public string Title => $"{TotalText ?? "Nichts"} gefunden";
+    public string Title => TotalText is null && _isWindowsUnchecked
+        ? "Windows-Dateien nicht geprüft"
+        : $"{TotalText ?? "Nichts"} gefunden";
 
     public string Summary => TotalText ?? "Nichts zu löschen";
 
@@ -206,6 +212,7 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
             }
         }
 
+        var isWindowsUnchecked = _selection.NeedsAdministrator && _helper is null;
         var checksWindowsTemp = _selection.IsWindowsTempSelected && _helper is not null;
         var checksWindowsCrashReports = _selection.AreWindowsCrashReportsSelected && _helper is not null;
         var checksWindowsUpdates = _selection.AreWindowsUpdatesSelected && _helper is not null;
@@ -312,6 +319,7 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
             group.Changed += OnTotalsChanged;
         }
 
+        _isWindowsUnchecked = isWindowsUnchecked;
         Groups = groups;
         Staying = staying;
 
@@ -334,7 +342,7 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
                         {
                             PreviewGroupViewModel.RecycleBinId =>
                                 PreviewGroupViewModel.ForRecycleBin(name, consequence, color, result, _exclusions),
-                            SystemTargets.Temp or SystemTargets.CrashReports =>
+                            _ when SystemTargets.All.Contains(id) =>
                                 PreviewGroupViewModel.ForWindows(name, consequence, color, result, _exclusions),
                             _ => PreviewGroupViewModel.ForFiles(name, consequence, color, result, _exclusions),
                         },
@@ -381,16 +389,18 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
             if (_withWindows)
             {
                 helper = await _computer.StartHelperAsync(cancellationToken);
-            }
-
-            if (helper is null)
-            {
-                staying.Add(new StayingItem("Alles unter „Windows“, weil Adminrechte fehlen", ask));
+                _missingHelperReason = "weil Adminrechte fehlen";
             }
         }
         catch (IOException)
         {
-            staying.Add(new StayingItem("Alles unter „Windows“, weil sich das Hilfsprogramm nicht starten ließ", ask));
+            _missingHelperReason = "weil sich das Hilfsprogramm nicht starten ließ. Hast du die ZIP-Datei ganz entpackt? "
+                + $"Vielleicht hat auch dein Virenschutz „{SystemHelper.FileName}“ blockiert oder entfernt.";
+        }
+
+        if (helper is null)
+        {
+            staying.Add(new StayingItem($"Alles unter „Windows“, {_missingHelperReason}", ask));
         }
 
         // Checking again for another reason must not bring up a question that did not work out.

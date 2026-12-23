@@ -1,8 +1,10 @@
 # RRCleaner
 
-Ein Reinigungsprogramm für Windows 10 und 11: ohne Werbung, Spyware, Benutzerkonto und Online-Verbindung.
+Ein Reinigungsprogramm für Windows 11: ohne Werbung, Spyware, Benutzerkonto und Online-Verbindung.
 
 > **RRCleaner ist noch in Entwicklung.** Es gibt noch kein Release.
+
+Du darfst RRCleaner kostenlos nutzen.
 
 ## Was es kann
 
@@ -16,15 +18,23 @@ Unterstützt werden Chrome, Edge, Brave, Firefox, Vivaldi, Opera und Opera GX.
 
 ## Starten
 
-Entpacke die ZIP-Datei zuerst ganz, zum Beispiel mit Rechtsklick und „Alle extrahieren“, und starte dann `RRCleaner.exe` aus dem entpackten Ordner. Direkt aus der geöffneten ZIP-Datei heraus fehlen dem Programm Teile, und es lässt deine Temp-Dateien stehen.
+Entpacke die ZIP-Datei zuerst ganz, zum Beispiel mit Rechtsklick und „Alle extrahieren“, und starte dann `RRCleaner.exe` aus dem entpackten Ordner. Direkt aus der geöffneten ZIP-Datei startet das Programm gar nicht oder nur unvollständig.
 
 Starte es ohne Adminrechte. Mit Adminrechten zeigt es nur einen Hinweis. Es läuft immer nur in einem Fenster.
+
+### Wenn Windows warnt
+
+RRCleaner ist nicht signiert, deshalb kennt Windows den Herausgeber nicht und kann nach dem Herunterladen warnen. Mach nur weiter, wenn du die ZIP-Datei aus diesem Repo hast.
+
+- **„Der Computer wurde durch Windows geschützt“:** Klicke auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“.
+- **„Datei öffnen – Sicherheitswarnung“:** Klicke auf „Ausführen“. Diese Warnung kann auch für das Hilfsprogramm `RRCleaner.Helper.exe` kommen, bevor Windows nach Adminrechten fragt.
+- **Frage nach Adminrechten:** Klicke auf „Ja“, wenn RRCleaner auch die Dateien von Windows aufräumen soll. Als Herausgeber steht dort „Unbekannt“.
 
 ## Was geplant ist
 
 - Schalter für Tracking und andere Windows-Funktionen, gespeicherte Logins nach Website und eine englische Oberfläche.
 
-Nicht geplant sind RAM-Bereinigung, breite Registry-Reinigung, Treiber-Updates, Cloud-Funktionen und ein Zeitplan. Eine Updatefunktion gibt es auch nicht: Neue Versionen erscheinen als Release in diesem Repo.
+Nicht geplant sind RAM-Bereinigung, breite Registry-Reinigung, Treiber-Updates, Cloud-Funktionen und ein Zeitplan. Eine Updatefunktion gibt es auch nicht: Neue Versionen erscheinen als Release in diesem Repo. Unten links im Fenster steht, welche Version du benutzt und wie alt sie ist.
 
 ## Selbst bauen
 

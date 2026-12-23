@@ -250,7 +250,7 @@ Die Tests laufen in einem eigens angelegten Testordner, nie gegen echte Ziele. S
 | T51 | Unterordner in Temp, darin neben unbenutzten Dateien: ein laufendes Programm, eine geladene DLL (auch schreibgeschützt), eine offene Datei, je einmal alt genug und zu jung; Arbeitsordner eines laufenden Programms; ein Ordner ohne Leserecht | Der ganze Unterordner bleibt, ein zweiter ohne Benutzung wird gelöscht | B7 |
 | T52 | Eine Datei im Unterordner wird erst während des Löschens geöffnet | Der Rest des Ordners bleibt | B7 |
 
-Die CI läuft auf Windows Server. Ob ein Schalter wirkt, muss deshalb zusätzlich auf Windows 10 und 11 geprüft werden, möglichst auch auf Home. Bis dahin gilt er als ungeprüft und erscheint nicht im Release.
+Die CI läuft auf Windows Server. Ob ein Schalter wirkt, muss deshalb zusätzlich auf Windows 11 geprüft werden, möglichst auch auf Home. Bis dahin gilt er als ungeprüft und erscheint nicht im Release.
 
 ## Prüfliste für neue Ziele
 

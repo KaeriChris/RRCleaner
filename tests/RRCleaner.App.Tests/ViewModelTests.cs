@@ -1,4 +1,5 @@
 using RRCleaner.App.ViewModels;
+using RRCleaner.Core.Analysis;
 using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cookies;
 using RRCleaner.Core.Exclusions;
@@ -273,6 +274,31 @@ public class ViewModelTests
     [InlineData(5L << 20, "5 MB")]
     [InlineData(8_912_896_000, "8,3 GB")]
     public void Sizes_are_written_in_German(long bytes, string expected) => Assert.Equal(expected, Texts.Size(bytes));
+
+    [Theory]
+    [InlineData("0.1.0", "Version 0.1.0")]
+    [InlineData("1.0+", "Version 1.0")]
+    [InlineData("1.0+2026-12-25", "Version 1.0")]
+    [InlineData("1.0+2026-12-24", "Version 1.0, von heute")]
+    [InlineData("1.0+2026-12-23", "Version 1.0, von heute")]
+    [InlineData("1.0+2026-12-22", "Version 1.0, 1 Tag alt")]
+    [InlineData("1.0+2026-11-24", "Version 1.0, 29 Tage alt")]
+    [InlineData("1.0+2026-11-23", "Version 1.0, 1 Monat alt")]
+    [InlineData("1.0+2026-04-23", "Version 1.0, 8 Monate alt")]
+    [InlineData("1.0+2024-12-24", "Version 1.0, 23 Monate alt")]
+    [InlineData("1.0+2024-12-23", "Version 1.0, 2 Jahre alt")]
+    public void Version_shows_its_age(string version, string expected) =>
+        Assert.Equal(expected, Texts.Version(version, new DateOnly(2026, 12, 23)));
+
+    [Theory]
+    [InlineData(SkipReason.PartOfUsedFolder)]
+    [InlineData(SkipReason.PartOfDatabase)]
+    [InlineData(SkipReason.PartOfUpdate)]
+    public void Texts_distinguish_one_and_many(SkipReason reason)
+    {
+        Assert.StartsWith("1 Eintrag, gehört zu eine", Texts.Describe("", reason, 1), StringComparison.Ordinal);
+        Assert.StartsWith("2 Einträge, gehören zu eine", Texts.Describe("", reason, 2), StringComparison.Ordinal);
+    }
 
     internal static BrowserViewModel Find(MainViewModel main, Browser browser) =>
         main.Selection.Browsers.Single(other => other.Browser == browser);
