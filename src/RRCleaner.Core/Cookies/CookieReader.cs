@@ -1,3 +1,4 @@
+using RRCleaner.Core.Analysis;
 using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Windows;
 
@@ -37,9 +38,7 @@ public sealed class CookieReader
 
     private ProfileCookies Read(BrowserProfile profile)
     {
-        var (database, query) = profile.Browser == Browser.Firefox
-            ? (Path.Join(profile.DataFolder, "cookies.sqlite"), "SELECT host FROM moz_cookies")
-            : (Path.Join(profile.DataFolder, "Network", "Cookies"), "SELECT host_key FROM cookies");
+        var store = CookieStore.Of(profile);
 
         // A database that can be opened does not prove that the browser is closed.
         if (_isRunning(profile.Browser))
@@ -49,17 +48,22 @@ public sealed class CookieReader
 
         try
         {
-            if (!File.Exists(database))
+            if (!File.Exists(store.Database))
             {
                 return new ProfileCookies(profile, []);
             }
 
-            if (Redirection.Find(database) is not null)
+            if (Redirection.Find(store.Database) is not null)
             {
                 return Failed(CookieProblem.Redirected);
             }
 
-            var before = ReadState(database);
+            var before = ReadFiles(store);
+            if (before.IsRedirected)
+            {
+                return Failed(CookieProblem.Redirected);
+            }
+
             if (before.HasPendingChanges)
             {
                 return Failed(CookieProblem.NotShutDownCleanly);
@@ -67,13 +71,17 @@ public sealed class CookieReader
 
             // The database is not locked against the browser. Firefox can replace its cookies with an empty database if
             // it cannot open them on start. The check afterwards discards the result instead.
-            var hosts = SqliteReader.ReadTexts(database, query);
-            if (_isRunning(profile.Browser) || ReadState(database) != before)
+            using var database = SqliteDatabase.OpenImmutable(store.Database);
+            var hosts = database.ReadTexts($"SELECT {store.HostColumn} FROM {store.Table}");
+            if (_isRunning(profile.Browser) || ReadFiles(store) != before)
             {
                 return Failed(CookieProblem.InUse);
             }
 
-            return new ProfileCookies(profile, GroupBySite(hosts), before.Database.Version);
+            return new ProfileCookies(
+                profile,
+                GroupBySite(hosts),
+                new FoundItem(store.Database, before.Database.Size, IsDirectory: false, before.Database.Version));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -93,32 +101,6 @@ public sealed class CookieReader
             .OrderBy(site => site.Name, StringComparer.Ordinal),
     ];
 
-    private static DatabaseState ReadState(string database)
-    {
-        var name = Path.GetFileName(database);
-        var files = DirectoryReader.Read(Path.GetDirectoryName(database)!, out _)
-            .ToDictionary(file => file.Name, StringComparer.OrdinalIgnoreCase);
-        return files.TryGetValue(name, out var file)
-            ? new DatabaseState(file, IsInUse("-wal"), IsInUse("-journal"))
-            : throw new FileNotFoundException(null, database);
-
-        // SQLite ignores a file that is empty or, for a journal, starts with a zero.
-        bool IsInUse(string suffix)
-        {
-            if (!files.TryGetValue(name + suffix, out var companion) || companion.Size == 0)
-            {
-                return false;
-            }
-
-            using var stream = new FileStream(
-                database + suffix, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            return stream.ReadByte() > 0;
-        }
-    }
-
-    /// <summary>What must stay the same while the database is read.</summary>
-    private sealed record DatabaseState(DirectoryEntry Database, bool HasWal, bool HasJournal)
-    {
-        public bool HasPendingChanges => HasWal || HasJournal;
-    }
+    private static CookieFiles ReadFiles(CookieStore store) =>
+        CookieFiles.Read(store, DirectoryReader.Read(store.Folder, out _));
 }

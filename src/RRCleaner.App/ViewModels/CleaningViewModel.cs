@@ -3,6 +3,7 @@ using Avalonia.Media;
 using RRCleaner.App.Services;
 using RRCleaner.Core.Analysis;
 using RRCleaner.Core.Cleaning;
+using RRCleaner.Core.Cookies;
 using RRCleaner.Core.Exclusions;
 
 namespace RRCleaner.App.ViewModels;
@@ -20,6 +21,7 @@ internal sealed class CleaningViewModel : ViewModel, IDisposable
     private double _progress;
     private string _currentStep = "";
     private long _freedBytes;
+    private int _deletedCookies;
 
     /// <param name="groups">The preview as the user has confirmed it.</param>
     /// <param name="staying">What the preview has already left out.</param>
@@ -27,10 +29,8 @@ internal sealed class CleaningViewModel : ViewModel, IDisposable
         IComputer computer, IReadOnlyList<PreviewGroupViewModel> groups, IEnumerable<StayingItem> staying)
     {
         _computer = computer;
-        _groups = [.. groups.Where(group => group is { CleanerId: not null, Count: > 0 })];
+        _groups = [.. groups.Where(group => group.Count > 0)];
         _skipped = [.. staying.Select(item => new SkippedRow(item.Text))];
-        _skipped.AddRange(groups.Where(group => group is { IsCookies: true, Count: > 0 })
-            .Select(group => new SkippedRow($"{group.Name}: Diese Version löscht noch keine Cookies")));
         Start = new Command(CleanAsync);
         Cancel = new Command(() =>
         {
@@ -75,10 +75,11 @@ internal sealed class CleaningViewModel : ViewModel, IDisposable
         private set => Set(ref _currentStep, value);
     }
 
-    public string Title => (_freedBytes, _deleted.Count) switch
+    public string Title => (_freedBytes, _deletedCookies, _deleted.Count) switch
     {
-        ( > 0, _) => $"{Texts.Size(_freedBytes)} frei geworden",
-        (_, > 0) => "Aufgeräumt",
+        ( > 0, _, _) => $"{Texts.Size(_freedBytes)} frei geworden",
+        (_, > 0, _) => $"{Texts.Count(_deletedCookies, "Cookie", "Cookies")} gelöscht",
+        (_, _, > 0) => "Aufgeräumt",
         _ => "Nichts gelöscht",
     };
 
@@ -127,8 +128,16 @@ internal sealed class CleaningViewModel : ViewModel, IDisposable
                 CurrentStep = $"{group.Name} …";
                 try
                 {
-                    Add(group, await Task.Run(() => cleaners[group.CleanerId!].Clean(
-                        group.GetConfirmedItems(), exclusions, _cancellation.Token)));
+                    if (group.Cookies is { } cookies)
+                    {
+                        Add(group, await Task.Run(() =>
+                            _computer.DeleteCookies(cookies, group.GetConfirmedSites(), exclusions)));
+                    }
+                    else
+                    {
+                        Add(group, await Task.Run(() => cleaners[group.CleanerId!].Clean(
+                            group.GetConfirmedItems(), exclusions, _cancellation.Token)));
+                    }
                 }
                 catch (Exception)
                 {
@@ -156,14 +165,49 @@ internal sealed class CleaningViewModel : ViewModel, IDisposable
                 group.Name,
                 result.DeletedFolders == 0 ? files : $"{files} und {Texts.Count(result.DeletedFolders, "Ordner", "Ordner")}",
                 Texts.Size(result.FreedBytes, group.IsSizeComplete),
-                group.Color!));
+                group.Color));
         }
 
         _skipped.AddRange(SkippedRow.Create(group.CleanerId!, group.Name, result.Skipped));
     }
+
+    private void Add(PreviewGroupViewModel group, CookieCleaningResult result)
+    {
+        _deletedCookies += result.DeletedCookies;
+        if (result.DeletedCookies > 0)
+        {
+            _deleted.Add(new DeletedRow(
+                group.Name,
+                Texts.Count(result.DeletedSites, "Website", "Websites"),
+                Texts.Count(result.DeletedCookies, "Cookie", "Cookies"),
+                null));
+        }
+
+        if (result.ExcludedSites > 0)
+        {
+            _skipped.Add(new SkippedRow(
+                $"{group.Name}: {Texts.Count(result.ExcludedSites, "Website", "Websites")}, durch deine Ausnahmen geschützt"));
+        }
+
+        if (result.Obstacle is { } obstacle)
+        {
+            _skipped.Add(new SkippedRow($"{group.Name}: {Texts.DescribeCookies(obstacle)}"));
+        }
+
+        if (result.MayLeaveRemnants)
+        {
+            _skipped.Add(new SkippedRow(
+                $"{group.Name}: gelöscht, aber Reste davon können noch in der Datei des Browsers stehen"));
+        }
+    }
 }
 
-internal sealed record DeletedRow(string Name, string Detail, string Size, IBrush Color);
+/// <param name="Amount">The size of files, or the number of cookies.</param>
+/// <param name="Color">As in the preview, or null for cookies.</param>
+internal sealed record DeletedRow(string Name, string Detail, string Amount, IBrush? Color)
+{
+    public bool IsCookies => Color is null;
+}
 
 /// <param name="Example">One of the items, if known.</param>
 internal sealed record SkippedRow(string Text, string? Example = null)

@@ -3,6 +3,7 @@ using RRCleaner.App.Views;
 using RRCleaner.Core.Analysis;
 using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cleaning;
+using RRCleaner.Core.Cookies;
 using RRCleaner.Core.Exclusions;
 using RRCleaner.Core.Recycling;
 using Xunit;
@@ -31,8 +32,9 @@ public class CleaningTests
             [$@"{FakeComputer.Temp}\installer.log", $@"{FakeComputer.Temp}\setup-7f21"],
             _computer.Cleaned["user.temp"].Select(item => item.Location));
         Assert.Equal("341 MB frei geworden", cleaning.Title);
-        Assert.Equal(["1 Datei und 1 Ordner", "1 Datei"], cleaning.Deleted.Select(row => row.Detail));
-        Assert.Contains(cleaning.Skipped, row => row.Text == "Cookies in Chrome: Diese Version löscht noch keine Cookies");
+        Assert.Equal(["1 Datei und 1 Ordner", "1 Datei", "1 Website"], cleaning.Deleted.Select(row => row.Detail));
+        Assert.Equal("24 Cookies", cleaning.Deleted[^1].Amount);
+        Assert.Equal(["amazon.de"], Assert.Single(_computer.DeletedCookies).Value);
 
         cleaning.Close.Execute(null);
         Assert.Same(main.Selection, main.Page);
@@ -113,19 +115,61 @@ public class CleaningTests
     });
 
     [Fact]
-    public Task Nothing_can_be_deleted_if_only_cookies_are_left() => TestApp.RunAsync(async () =>
+    public Task Cookies_of_confirmed_sites_are_deleted_and_no_longer_selected() => TestApp.RunAsync(async () =>
     {
-        var main = new MainViewModel(_computer);
-        main.Selection.IsTempSelected = false;
-        Assert.All(main.Selection.Browsers, browser => browser.IsCacheSelected = false);
-        await ViewModelTests.SelectSitesAsync(main, Browser.Brave, "amazon.de");
-
+        var main = CreateForCookies();
+        var brave = ViewModelTests.Find(main, Browser.Brave);
+        await ViewModelTests.SelectSitesAsync(main, Browser.Brave, "amazon.de", "bahn.de", "sparkasse.de");
         var preview = await ViewModelTests.PreviewAsync(main);
-        preview.Delete.Execute(null);
+        Assert.Equal(("43 Cookies gefunden", "43 Cookies"), (preview.Title, preview.Summary));
+        var items = Assert.Single(preview.Groups).Items;
+        items.Single(item => item.Name == "bahn.de").IsSelected = false;
+        items.Single(item => item.Name == "sparkasse.de").KeepAlways!.Execute(null);
 
-        Assert.False(preview.CanDelete);
-        Assert.Equal(("24 Cookies gefunden", "Nichts zu löschen"), (preview.Title, preview.Summary));
-        Assert.Same(preview, main.Page);
+        var cleaning = await CleanAsync(main, preview);
+
+        Assert.Empty(_computer.Cleaned);
+        Assert.Equal(["amazon.de"], _computer.DeletedCookies["Privat"]);
+        Assert.Equal("24 Cookies gelöscht", cleaning.Title);
+        Assert.Equal(("1 Website", "24 Cookies"), (cleaning.Deleted[0].Detail, cleaning.Deleted[0].Amount));
+        Assert.False(cleaning.HasSkipped);
+
+        // The taken out site is still there, so it stays selected.
+        await brave.LoadAsync();
+        Assert.Equal(["bahn.de"], brave.Profiles.SelectMany(profile => profile.SelectedSites).Select(site => site.Name));
+    });
+
+    [Fact]
+    public Task Result_says_why_cookies_stay() => TestApp.RunAsync(async () =>
+    {
+        _computer.CookieResult = new CookieCleaningResult(0, 0, 1, SkipReason.BrowserRunning);
+        var main = CreateForCookies();
+        await ViewModelTests.SelectSitesAsync(main, Browser.Chrome, "amazon.de");
+
+        var cleaning = await CleanAsync(main, await ViewModelTests.PreviewAsync(main));
+
+        Assert.Equal("Nichts gelöscht", cleaning.Title);
+        Assert.Equal(
+            [
+                "Cookies in Chrome: 1 Website, durch deine Ausnahmen geschützt",
+                "Cookies in Chrome: Alle bleiben, weil der Browser läuft. Schließe ihn ganz und versuche es noch einmal.",
+            ],
+            cleaning.Skipped.Select(row => row.Text));
+    });
+
+    [Fact]
+    public Task Result_admits_possible_remnants_of_cookies() => TestApp.RunAsync(async () =>
+    {
+        _computer.CookieResult = new CookieCleaningResult(24, 1, 0, MayLeaveRemnants: true);
+        var main = CreateForCookies();
+        await ViewModelTests.SelectSitesAsync(main, Browser.Chrome, "amazon.de");
+
+        var cleaning = await CleanAsync(main, await ViewModelTests.PreviewAsync(main));
+
+        Assert.Equal("24 Cookies gelöscht", cleaning.Title);
+        Assert.Equal(
+            "Cookies in Chrome: gelöscht, aber Reste davon können noch in der Datei des Browsers stehen",
+            Assert.Single(cleaning.Skipped).Text);
     });
 
     [Fact]
@@ -205,6 +249,15 @@ public class CleaningTests
         await closed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.Equal(["user.temp"], _computer.Cleaned.Keys);
     });
+
+    /// <summary>Only cookies can be selected.</summary>
+    private MainViewModel CreateForCookies()
+    {
+        var main = new MainViewModel(_computer);
+        main.Selection.IsTempSelected = false;
+        Assert.All(main.Selection.Browsers, browser => browser.IsCacheSelected = false);
+        return main;
+    }
 
     internal static async Task<CleaningViewModel> CleanAsync(MainViewModel main, PreviewViewModel preview)
     {

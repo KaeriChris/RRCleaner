@@ -24,6 +24,9 @@ internal sealed class ProfileViewModel(BrowserProfile profile, BrowserViewModel 
 
     public string? Problem { get; private set; }
 
+    /// <summary>What <see cref="Show"/> got last.</summary>
+    public ProfileCookies? Cookies { get; private set; }
+
     public string Search
     {
         get => _search;
@@ -73,6 +76,7 @@ internal sealed class ProfileViewModel(BrowserProfile profile, BrowserViewModel 
 
     public void Show(ProfileCookies cookies)
     {
+        Cookies = cookies;
         Problem = cookies.Problem switch
         {
             null or CookieProblem.InUse => null,

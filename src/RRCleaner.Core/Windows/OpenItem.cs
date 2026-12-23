@@ -8,12 +8,13 @@ namespace RRCleaner.Core.Windows;
 /// <summary>
 /// An open file or folder. Everything below a drive is opened one name at a time, relative to the handle of its folder
 /// (rule B2), so nobody can swap a part of the path between the check and the deletion.
-/// Folders cannot be renamed, moved or replaced as long as they are open here. Files cannot be opened by others.
+/// Folders cannot be renamed, moved or replaced as long as they are open here. Files cannot be opened by others, except after <see cref="OpenShared"/>.
 /// All methods throw a <see cref="Win32Exception"/> on failure.
 /// </summary>
 internal sealed unsafe partial class OpenItem : IDisposable
 {
     private const uint ListDirectory = 0x1;
+    private const uint ReadData = 0x1;
     private const uint WriteData = 0x2;
     private const uint ReadAttributes = 0x80;
     private const uint Delete = 0x10000;
@@ -107,6 +108,13 @@ internal sealed unsafe partial class OpenItem : IDisposable
     /// <summary>Opens a file for deletion. Fails if any other program has it open.</summary>
     public OpenItem OpenFile(string name) =>
         Open(name, ReadAttributes | Synchronize | Delete, FileShare.None, NonDirectoryFile);
+
+    /// <summary>
+    /// Opens a file that others may read and change meanwhile, but not delete, move or replace.
+    /// </summary>
+    // Windows only checks this for a handle that may read or write the content.
+    public OpenItem OpenShared(string name) =>
+        Open(name, ReadData | ReadAttributes | Synchronize, FileShare.ReadWrite, NonDirectoryFile);
 
     /// <summary>Fails if any other program has the file open or runs it. Opens it only for a moment.</summary>
     public void CheckUnused(string name)

@@ -139,9 +139,10 @@ Login-Dateien werden auch bei „Alle auswählen“ nie als Ganzes gelöscht. `L
 
 1. Ordner nach B2 und B3 öffnen und offen halten. Auch die Datenbankdatei bleibt ohne `FILE_SHARE_DELETE` geöffnet, damit SQLite über den Pfad dieselbe Datei erreicht. Hat sie sich seit der Vorschau geändert (B5), neu analysieren.
 2. Tabellen und Spalten prüfen. Fehlt etwas Erwartetes oder ist die Version unbekannt, nichts ändern und melden.
-3. `foreign_keys = ON` und `temp_store = MEMORY` setzen, beides vor der Transaktion. Ohne Fremdschlüssel bleiben bei Chromium Notizen zum gelöschten Passwort übrig.
+3. `locking_mode = EXCLUSIVE`, `foreign_keys = ON` und `temp_store = MEMORY` setzen, alles vor der Transaktion. Bei WAL-Datenbanken wie der von Firefox hält `BEGIN EXCLUSIVE` allein keine Leser ab. Ein gerade gestarteter Firefox würde die alten Cookies laden. Ohne Fremdschlüssel bleiben bei Chromium Notizen zum gelöschten Passwort übrig.
 4. In einer Transaktion löschen. Stimmt die Anzahl nicht mit der Vorschau überein oder melden `integrity_check` oder `foreign_key_check` einen Fehler: `ROLLBACK`.
 5. Nach dem `COMMIT` [`VACUUM`](https://sqlite.org/lang_vacuum.html) ausführen, bei WAL-Datenbanken danach `wal_checkpoint(TRUNCATE)`. Erst dann sind die Werte wirklich aus der Datei verschwunden. In einem Versuch mit SQLite 3.55 blieben ohne `VACUUM` Reste lesbar, auch mit `secure_delete`. Scheitert dieser Schritt, meldet RRCleaner, dass Reste geblieben sein können.
+6. Zuerst die Sperre lösen, dann die Datei freigeben. Läuft der Browser inzwischen, bleibt sie noch 5 Sekunden ohne `FILE_SHARE_DELETE` geöffnet. Firefox schiebt seine Cookies sonst beiseite und beginnt mit einer leeren Datei, wenn er sie beim Start gesperrt findet.
 
 **D10. Ablauf bei `logins.json`.** Unbekannte Felder bleiben erhalten. Die neue Fassung wird im selben Ordner in eine neue Datei geschrieben, geprüft und tauscht dann die alte in einem Schritt aus. Bei einem Fehler bleibt die alte Datei gültig und die neue wird gelöscht. Reste eines abgebrochenen Laufs werden beim nächsten Lauf entfernt. `logins-backup.json` wird genauso behandelt, weil dort dieselben Logins stehen.
 

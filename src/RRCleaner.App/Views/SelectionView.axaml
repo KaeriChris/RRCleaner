@@ -10,7 +10,7 @@
       <StackPanel Margin="44,32,44,28" Spacing="26">
         <StackPanel Spacing="6">
           <TextBlock Classes="h1" Text="Was soll weg?" />
-          <TextBlock Classes="lead" Text="Wähle aus und sieh dir die Vorschau an. Gelöscht wird erst, wenn du dort zustimmst. Cookies zeigt diese Version nur an." />
+          <TextBlock Classes="lead" Text="Wähle aus und sieh dir die Vorschau an. Gelöscht wird erst, wenn du dort zustimmst." />
         </StackPanel>
 
         <Border Classes="notice" IsVisible="{Binding AreExclusionsBroken}">
@@ -52,7 +52,7 @@
               <DataTemplate DataType="vm:BrowserViewModel">
                 <Border Classes="row">
                   <DockPanel>
-                    <Button DockPanel.Dock="Right" Classes="soft" FontSize="14" Command="{Binding Open}" Content="Cookies ansehen" />
+                    <Button DockPanel.Dock="Right" Classes="soft" FontSize="14" Command="{Binding Open}" Content="Cookies auswählen" />
                     <CheckBox IsChecked="{Binding IsCacheSelected}" AutomationProperties.Name="{Binding CacheTitle}">
                       <StackPanel>
                         <TextBlock Classes="strong" Text="{Binding CacheTitle}" />

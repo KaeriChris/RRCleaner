@@ -33,7 +33,7 @@ public class ViewModelTests
         Assert.Equal(
             ["Temporäre Dateien", "Cache von Chrome", "Cache von Brave", "Cookies in Brave, Profil „Privat“", "Cache von Firefox"],
             preview.Groups.Select(group => group.Name));
-        Assert.Equal("1,2 GB", preview.Summary);
+        Assert.Equal("1,2 GB und 36 Cookies", preview.Summary);
         Assert.Equal(4, preview.Shares.Count);
         Assert.Equal(
             [

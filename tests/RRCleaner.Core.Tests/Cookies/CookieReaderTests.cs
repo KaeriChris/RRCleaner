@@ -30,7 +30,7 @@ public sealed class CookieReaderTests : IDisposable
         var result = Assert.Single(Read(browser));
 
         Assert.Null(result.Problem);
-        Assert.NotNull(result.Version);
+        Assert.NotNull(result.Database);
         Assert.Equal(["amazon.de", "example.com", "notamazon.de"], result.Sites.Select(site => site.Name));
         Assert.Equal([3, 1, 1], result.Sites.Select(site => site.CookieCount));
         Assert.Equal([new CookieHost(".amazon.de", 2), new CookieHost("www.amazon.de", 1)], result.Sites[0].Hosts);
@@ -171,7 +171,7 @@ public sealed class CookieReaderTests : IDisposable
         var result = Assert.Single(results);
         Assert.Equal(expected, result.Problem);
         Assert.Empty(result.Sites);
-        Assert.Null(result.Version);
+        Assert.Null(result.Database);
     }
 
     private IReadOnlyList<ProfileCookies> Read(Browser browser, Func<Browser, bool>? isRunning = null) =>

@@ -14,6 +14,7 @@ internal sealed class FakeComputer : IComputer
     public const string Temp = @"C:\Users\Kim\AppData\Local\Temp";
 
     private readonly HashSet<Browser> _others = [];
+    private readonly HashSet<string> _emptySites = [];
 
     public HashSet<Browser> Running { get; } = [];
 
@@ -46,6 +47,12 @@ internal sealed class FakeComputer : IComputer
 
     /// <summary>Per cleaner ID. The others delete everything.</summary>
     public Dictionary<string, Func<IReadOnlyList<FoundItem>, CancellationToken, CleaningResult>> CleanerResults { get; } = [];
+
+    /// <summary>The names of the sites whose cookies should be deleted, by profile.</summary>
+    public Dictionary<string, IReadOnlyCollection<string>> DeletedCookies { get; } = [];
+
+    /// <summary>Replaces the result of deleting cookies. By default everything is deleted.</summary>
+    public CookieCleaningResult? CookieResult { get; set; }
 
     public IReadOnlyList<Exclusion> Saved { get; set; } = [];
 
@@ -82,19 +89,35 @@ internal sealed class FakeComputer : IComputer
         .. FindProfiles(browser).Select(profile =>
             Running.Contains(browser) ? new ProfileCookies(profile, [], Problem: CookieProblem.InUse)
             : Problems.TryGetValue(profile.Name, out var problem) ? new ProfileCookies(profile, [], Problem: problem)
-            : new ProfileCookies(profile, profile.Name == "Arbeit"
-                ? [Site("github.com", 9)]
-                : [Site("", 1), Site("amazon.de", 24), Site("bahn.de", 12), Site("sparkasse.de", 7), Site("xn--mnchen-3ya.de", 3)])),
+            : new ProfileCookies(profile, [.. GetSites(profile).Where(site => !_emptySites.Contains(site.Name))])),
     ];
 
     public IReadOnlyList<IAnalyzer> GetAnalyzers() => Analyzers;
 
     public IReadOnlyList<ICleaner> GetCleaners() => [.. Analyzers.Select(analyzer => new FakeCleaner(this, analyzer.Id))];
 
+    public CookieCleaningResult DeleteCookies(
+        ProfileCookies preview, IReadOnlyCollection<string> sites, IReadOnlyCollection<Exclusion> exclusions)
+    {
+        DeletedCookies.Add(preview.Profile.Name, sites);
+        if (CookieResult is not null)
+        {
+            return CookieResult;
+        }
+
+        _emptySites.UnionWith(sites);
+        return new CookieCleaningResult(
+            preview.Sites.Where(site => sites.Contains(site.Name)).Sum(site => site.CookieCount), sites.Count, 0);
+    }
+
     public IReadOnlyList<Exclusion> LoadExclusions() => AreExclusionsBroken ? throw new IOException() : Saved;
 
     public void SaveExclusions(IEnumerable<Exclusion> exclusions) =>
         Saved = AreExclusionsBroken ? throw new IOException() : [.. exclusions];
+
+    private static CookieSite[] GetSites(BrowserProfile profile) => profile.Name == "Arbeit"
+        ? [Site("github.com", 9)]
+        : [Site("", 1), Site("amazon.de", 24), Site("bahn.de", 12), Site("sparkasse.de", 7), Site("xn--mnchen-3ya.de", 3)];
 
     private static FoundItem File(string location, long size) => new(location, size, IsDirectory: false, default);
 
