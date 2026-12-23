@@ -2,8 +2,6 @@
 
 Ein Reinigungsprogramm für Windows 11: ohne Werbung, Spyware, Benutzerkonto und Online-Verbindung.
 
-> **RRCleaner ist noch in Entwicklung.** Es gibt noch kein Release.
-
 Du darfst RRCleaner kostenlos nutzen.
 
 ## Was es kann
@@ -15,6 +13,21 @@ Du darfst RRCleaner kostenlos nutzen.
 - **Ausnahmen:** Ordner, Dateien und Websites, die immer bleiben sollen.
 
 Unterstützt werden Chrome, Edge, Brave, Firefox, Vivaldi, Opera und Opera GX.
+
+## Herunterladen und prüfen
+
+Lade unter [Releases](https://github.com/KaeriChris/RRCleaner/releases) die neueste Datei `RRCleaner-….zip` herunter, und zwar nur dort. Die Dateien „Source code“ enthalten kein fertiges Programm.
+
+Ob die Datei unverändert bei dir angekommen ist, zeigt ihre Prüfsumme:
+
+1. Öffne den Ordner mit der ZIP-Datei, klicke mit der rechten Maustaste auf eine freie Stelle und wähle „In Terminal öffnen“.
+2. Gib diesen Befehl ein, mit dem Namen deiner Datei:
+
+   ```
+   Get-FileHash RRCleaner-1.0.0.zip
+   ```
+
+3. Vergleiche den Wert unter „Hash“ mit der Prüfsumme im Text des Releases. Groß- und Kleinschreibung ist egal. Weicht der Wert ab, lösche die Datei und lade sie neu herunter.
 
 ## Starten
 
@@ -29,6 +42,7 @@ RRCleaner ist nicht signiert, deshalb kennt Windows den Herausgeber nicht und ka
 - **„Der Computer wurde durch Windows geschützt“:** Klicke auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“.
 - **„Datei öffnen – Sicherheitswarnung“:** Klicke auf „Ausführen“. Diese Warnung kann auch für das Hilfsprogramm `RRCleaner.Helper.exe` kommen, bevor Windows nach Adminrechten fragt.
 - **Frage nach Adminrechten:** Klicke auf „Ja“, wenn RRCleaner auch die Dateien von Windows aufräumen soll. Als Herausgeber steht dort „Unbekannt“.
+- **„Smart App Control“ blockiert das Programm:** Dann startet RRCleaner auf diesem PC nicht. Windows lässt dabei [keine Ausnahme für einzelne Programme](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003) zu. Schalte diesen Schutz nicht nur für RRCleaner ab.
 
 ## Was geplant ist
 
