@@ -1,0 +1,2 @@
+. C:\test\lib.ps1
+Phase 'wait for 15 minutes' { Start-App; Preview; "helper: $(@(Get-Process RRCleaner.Helper -ErrorAction Ignore).Count)"; $w=[Diagnostics.Stopwatch]::StartNew(); while($w.Elapsed.TotalMinutes -lt 17 -and (Get-Process RRCleaner.Helper -ErrorAction Ignore)){ Start-Sleep 2 }; "helper ended after $($w.Elapsed)"; Start-Sleep 2; Shot '60-expired'; Dump 'expired' 60; Press 'Neue Vorschau'; Start-Sleep 3; WaitPreview; Dump 'new preview' 40; End-App }

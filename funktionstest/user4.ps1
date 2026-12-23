@@ -1,0 +1,7 @@
+. C:\test\lib.ps1
+function Want($s){ Set-Content C:\test\out\want.txt $s }
+Phase 'say no to Windows' { Start-App; Want 'No'; Press 'Vorschau anzeigen'; Press 'Weiter'; Start-Sleep 1; Dump 'while Windows asks' 40; WaitPreview; Shot '51-declined'; Dump 'declined' 60 }
+Phase 'try again and say yes' { Want 'Yes'; Press 'Erneut prüfen'; Start-Sleep 8; WaitPreview; Shot '52-accepted'; Dump 'accepted' 80; Press 'Jetzt löschen'; WaitResult; Dump 'result' 60; Press 'Fertig'; End-App }
+Phase 'cancel in the program while Windows asks' { Start-App; Want 'wait'; Press 'Vorschau anzeigen'; Press 'Weiter'; Start-Sleep 7; Press 'Abbrechen'; Start-Sleep 1; Dump 'cancelled while asked' 12; Want 'Yes'; Start-Sleep 12; "helper: $(@(Get-Process RRCleaner.Helper -ErrorAction Ignore).Count)"; Dump 'afterwards' 12; End-App }
+Phase 'close the window while Windows asks' { Start-App; Want 'wait'; Press 'Vorschau anzeigen'; Press 'Weiter'; Start-Sleep 7; [void]$P.CloseMainWindow(); "ended: $($P.WaitForExit(8000))"; Shot '53-closed-while-asked'; Want 'Yes'; Start-Sleep 12; "helper: $(@(Get-Process RRCleaner.Helper -ErrorAction Ignore).Count) consent: $(@(Get-Process consent -ErrorAction Ignore).Count)" }
+Phase 'helper killed or missing' { Want 'Yes'; Rename-Item "$Dir\RRCleaner.Helper.exe" weg.exe; Start-App; Press 'Vorschau anzeigen'; Press 'Weiter'; WaitPreview; Shot '54-no-helper'; Dump 'helper missing' 60; End-App; Rename-Item "$Dir\weg.exe" RRCleaner.Helper.exe }

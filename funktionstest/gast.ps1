@@ -1,0 +1,3 @@
+$h='C:\Users\gast'; $env:USERNAME='gast'; $env:USERPROFILE=$h; $env:LOCALAPPDATA="$h\AppData\Local"; $env:APPDATA="$h\AppData\Roaming"; $env:TEMP="$h\AppData\Local\Temp"; $env:TMP=$env:TEMP
+. C:\test\lib.ps1
+Phase 'standard user' { [void](New-Item -ItemType Directory -Force "$h\Downloads"); Expand-Archive C:\test\rr.zip "$h\Downloads\RR"; Set-Content C:\test\out\want.txt 'Password'; Start-App "$h\Downloads\RR\RRCleaner.exe"; Press 'Vorschau anzeigen'; Press 'Weiter'; Start-Sleep 12; WaitPreview 90; Shot '55-standard-user'; Dump 'preview' 80; if(Has 'Jetzt löschen'){ Press 'Jetzt löschen'; WaitResult; Dump 'result' 60; Shot '56-standard-user-result' }; End-App }

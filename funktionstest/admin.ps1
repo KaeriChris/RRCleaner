@@ -9,8 +9,10 @@ icacls C:\test /grant '*S-1-5-32-545:(OI)(CI)F' /T /Q | Out-Null
 $cred=[pscredential]::new("$env:COMPUTERNAME\tester",$sec); $pwsh=(Get-Command pwsh).Source
 function RunUser($s,$seconds){ $p=Start-Process $pwsh -Credential $cred -LoadUserProfile -WorkingDirectory C:\test -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-Command',"`"& C:\test\$s.ps1 *> C:\test\out\$s.log`""; if(-not $p.WaitForExit($seconds*1000)){ "TIMEOUT $s"; Shot "timeout-$s"; $p.Kill($true) }; Get-Content "C:\test\out\$s.log" }
 function Snap { $o=[IO.EnumerationOptions]::new(); $o.RecurseSubdirectories=$true; $o.IgnoreInaccessible=$true; $o.AttributesToSkip='ReparsePoint'; $h=[Collections.Generic.HashSet[string]]::new(); foreach($d in 'C:\Users\tester','C:\Windows','C:\ProgramData','C:\$Recycle.Bin'){ foreach($f in [IO.Directory]::EnumerateFileSystemEntries($d,'*',$o)){ [void]$h.Add($f) } }; ,$h }
+Get-Process | ? MainWindowTitle | % { "window: $($_.Name) '$($_.MainWindowTitle)'" }
+Get-Process WWAHost,UserOOBEBroker,CloudExperienceHost* -ErrorAction Ignore | % { "closing $($_.Name)"; $_ | Stop-Process -Force }
 RunUser extract 120
-if($env:PART -eq 'a'){
+if($env:PART -eq 'c'){ . C:\test\admin-c.ps1 } elseif($env:PART -eq 'd'){ RunUser user5 1150 } elseif($env:PART -eq 'a'){
 RunUser user1 600
 "######## fill Windows folders"
 NewFile C:\Windows\Temp\alt\dienst.log 4000000; NewFile C:\Windows\Temp\jung.log; AgeTree C:\Windows\Temp\alt 3
