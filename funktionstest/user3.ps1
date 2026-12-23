@@ -1,0 +1,15 @@
+. C:\test\lib.ps1
+$t="$env:LOCALAPPDATA\Temp"
+function Many($name){ foreach($d in 1..200){ [void][IO.Directory]::CreateDirectory("$t\$name\$d"); foreach($f in 1..100){ [IO.File]::WriteAllBytes("$t\$name\$d\$f.txt",[byte[]]::new(2000)) } }; AgeTree "$t\$name" 3 }
+function OnlyTemp { foreach($n in 'Absturzberichte','Temporäre Dateien von Windows','Absturzberichte von Windows','Reste von Windows-Updates'){ Check $n $false }; foreach($e in Els){ if((Kind $e) -eq 'CheckBox' -and $e.Current.Name -like 'Cache von*'){ Check $e.Current.Name $false } } }
+function Left($name){ "$name left: $(@(Get-ChildItem "$t\$name" -Recurse -File -ErrorAction Ignore).Count) files" }
+Phase 'cancel' { Many 'viele'; Start-App; OnlyTemp; Preview; Dump 'preview' 40; Press 'Jetzt löschen'; Start-Sleep 1; Shot '30-cleaning'; Dump 'while cleaning' 40; Press 'Abbrechen'; WaitResult; Shot '31-cancelled'; Dump 'cancelled' 60; Left 'viele'; Press 'Fertig' }
+Phase 'close while deleting' { Preview; Press 'Jetzt löschen'; Start-Sleep 1; Left 'viele'; [void]$P.CloseMainWindow(); $w=[Diagnostics.Stopwatch]::StartNew(); "ended=$($P.WaitForExit(30000)) after $([int]$w.ElapsedMilliseconds) ms code=$($P.ExitCode)"; Left 'viele'; Start-Sleep 2; Left 'viele' }
+Phase 'program killed while deleting' { Start-App; OnlyTemp; Preview; Press 'Jetzt löschen'; Start-Sleep -Milliseconds 700; $P.Kill(); Start-Sleep 1; Left 'viele'; Start-App; OnlyTemp; Preview; Press 'Jetzt löschen'; WaitResult; Dump 'full run' 40; Left 'viele' }
+Phase 'second window' { Start-App; $first=$P; Start-App; Shot '32-second-window'; Dump 'second' 20; End-App; $script:P=$first; Dump 'first still there' 10; End-App; Start-App; Dump 'after both are closed' 6; End-App }
+Phase 'started out of the ZIP view' { $d="$t\Temp1_RRCleaner-win-x64.zip"; [void](New-Item -ItemType Directory -Force $d); Copy-Item $Exe $d; NewFile "$t\alt2.txt"; AgeTree "$t\alt2.txt" 3; Start-App "$d\RRCleaner.exe"; Shot '33-from-zip'; if($P -and -not $P.HasExited){ Preview; Dump 'preview'; Shot '34-from-zip-preview'; End-App } }
+Phase 'broken exclusions' { $f=Get-ChildItem "$env:LOCALAPPDATA\RRCleaner" -File | Select-Object -First 1; $old=Get-Content $f.FullName -Raw; 'kaputt{' | Set-Content $f.FullName; Start-App; Shot '35-broken'; Dump 'start' 60; Press 'Ausnahmen'; Dump 'exclusions' 40; Shot '36-broken-list'; End-App; [IO.File]::WriteAllText($f.FullName,$old) }
+Phase 'mouse and keyboard' { Start-App; MouseClick 'Papierkorb' 'CheckBox'; MouseClick 'Papierkorb' 'CheckBox'; MouseClick 'Ausnahmen'; MouseClick 'Aufräumen'
+  foreach($i in 1..14){ [System.Windows.Forms.SendKeys]::SendWait('{TAB}'); Start-Sleep -Milliseconds 150; $f=$A::FocusedElement; "tab $i -> $(Kind $f) '$($f.Current.Name)'" ; if($i -eq 4){ Shot '37-focus' } }
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); End-App }
+Phase 'small window' { Start-App; $w=(Root).GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern); $w.Resize(300,300); Start-Sleep 1; $r=(Root).Current.BoundingRectangle; "smallest $([int]$r.Width)x$([int]$r.Height)"; Shot '38-small'; End-App }
