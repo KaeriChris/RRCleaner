@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:RRCleaner.App.ViewModels"
+             x:Class="RRCleaner.App.Views.ExclusionsView" x:DataType="vm:ExclusionsViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="44,32,44,40" Spacing="26">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="h1" Text="Ausnahmen" />
+        <TextBlock Classes="lead" Text="Was hier steht, löscht RRCleaner nie. Auch in der Vorschau kannst du Einträge mit „Immer behalten“ hinzufügen." />
+      </StackPanel>
+
+      <Border Classes="notice" IsVisible="{Binding IsBroken}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="strong" Text="Die gespeicherte Liste lässt sich nicht lesen." />
+          <TextBlock Text="Damit nichts Falsches ausgewählt wird, gibt es solange keine Vorschau. Du kannst RRCleaner neu starten und es noch einmal versuchen oder mit einer leeren Liste neu anfangen. Die alte Liste ist dann weg." />
+          <Button Command="{Binding StartOver}" Content="Leere Liste anlegen" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="pastel" Padding="18,16" IsVisible="{Binding IsUsable}">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="130,*,Auto,Auto" RowDefinitions="Auto,Auto" RowSpacing="5" ColumnSpacing="10">
+            <TextBlock Classes="strong" FontSize="14" Text="Art" />
+            <ComboBox Grid.Row="1" HorizontalAlignment="Stretch" SelectedIndex="{Binding KindIndex}" AutomationProperties.Name="Art">
+              <ComboBoxItem Content="Ordner" />
+              <ComboBoxItem Content="Datei" />
+              <ComboBoxItem Content="Website" />
+            </ComboBox>
+            <TextBlock Grid.Column="1" Classes="strong" FontSize="14" Text="{Binding InputLabel}" />
+            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Input}" PlaceholderText="{Binding InputHint}"
+                     AutomationProperties.Name="{Binding InputLabel}">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding Add}" />
+              </TextBox.KeyBindings>
+            </TextBox>
+            <Button Grid.Row="1" Grid.Column="2" Click="OnBrowse" IsVisible="{Binding CanBrowse}" Content="Durchsuchen" />
+            <Button Grid.Row="1" Grid.Column="3" Classes="primary" Padding="20,0" Command="{Binding Add}" Content="Hinzufügen" />
+          </Grid>
+        </StackPanel>
+      </Border>
+      <Border Classes="notice" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Text="{Binding Error}" AutomationProperties.LiveSetting="Polite" />
+      </Border>
+
+      <StackPanel Spacing="6" IsVisible="{Binding IsUsable}">
+        <TextBlock Classes="h2" Text="Deine Ausnahmen" />
+        <TextBlock Classes="small" Text="Noch keine Ausnahmen." IsVisible="{Binding IsEmpty}" />
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:ExclusionRow">
+              <Border Classes="row" Padding="0,6">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Classes="link" Command="{Binding Remove}" Content="Entfernen" />
+                  <TextBlock Classes="small" Width="80" VerticalAlignment="Center" Text="{Binding Kind}" />
+                  <TextBlock VerticalAlignment="Center" Text="{Binding Value}" />
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <StackPanel Spacing="6">
+        <TextBlock Classes="h2" Text="Was RRCleaner ansieht" />
+        <TextBlock MaxWidth="680" HorizontalAlignment="Left"
+                   Text="{x:Static vm:Texts.Scope}" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

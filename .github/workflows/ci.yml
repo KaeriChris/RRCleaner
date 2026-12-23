@@ -35,21 +35,21 @@ jobs:
       - name: Build
         run: dotnet build --no-restore --configuration Release
       - name: Test
-        run: dotnet test --solution CleanerChan.slnx --no-build --configuration Release
+        run: dotnet test --solution RRCleaner.slnx --no-build --configuration Release
       - name: Publish
-        run: dotnet publish src/CleanerChan.App --runtime win-x64 --configuration Release --output artifacts/CleanerChan
+        run: dotnet publish src/RRCleaner.App --runtime win-x64 --configuration Release --output artifacts/RRCleaner
       - name: Check that the program starts
         run: |
-          $app = Start-Process artifacts/CleanerChan/CleanerChan.exe -PassThru
+          $app = Start-Process artifacts/RRCleaner/RRCleaner.exe -PassThru
           foreach ($i in 1..30) {
             Start-Sleep -Seconds 1
             $app.Refresh()
             if ($app.HasExited) { throw "The program ended with code $($app.ExitCode)." }
-            if ($app.MainWindowTitle -eq 'CleanerChan') { $app.Kill(); exit 0 }
+            if ($app.MainWindowTitle -eq 'RRCleaner') { $app.Kill(); exit 0 }
           }
           throw 'No window appeared.'
       - uses: actions/upload-artifact@v7
         with:
-          name: CleanerChan-win-x64
-          path: artifacts/CleanerChan
+          name: RRCleaner-win-x64
+          path: artifacts/RRCleaner
           if-no-files-found: error

@@ -1,8 +1,8 @@
-# CleanerChan
+# RRCleaner
 
 Ein Reinigungsprogramm für Windows 10 und 11: ohne Werbung, Spyware, Benutzerkonto und Online-Verbindung.
 
-> **CleanerChan ist noch in Entwicklung.** Es gibt noch kein Release.
+> **RRCleaner ist noch in Entwicklung.** Es gibt noch kein Release.
 
 ## Was es kann
 
@@ -26,15 +26,15 @@ Du brauchst Windows, das [.NET SDK 10](https://dotnet.microsoft.com/download/dot
 
 ```
 dotnet build
-dotnet test --solution CleanerChan.slnx
-dotnet run --project src/CleanerChan.App
+dotnet test --solution RRCleaner.slnx
+dotnet run --project src/RRCleaner.App
 ```
 
 Starte das Programm ohne Adminrechte. Mit Adminrechten zeigt es nur einen Hinweis.
 
 ## Löschregeln
 
-Was CleanerChan nie löscht und wie das Löschen abläuft, steht in den [Löschregeln](docs/loeschregeln.md).
+Was RRCleaner nie löscht und wie das Löschen abläuft, steht in den [Löschregeln](docs/loeschregeln.md).
 
 ## Mitwirken
 
