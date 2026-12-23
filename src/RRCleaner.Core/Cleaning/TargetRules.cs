@@ -53,11 +53,17 @@ internal sealed class TargetRules
     private readonly HashSet<string> _protectedFolders = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _noTargets = new(StringComparer.OrdinalIgnoreCase);
     private readonly Func<string, bool> _isSupportedDrive;
+    private readonly Func<RestartList?> _readRestartList;
 
     /// <param name="programFolder">Only tests set it.</param>
     /// <param name="isSupportedDrive">Only tests set it. Gets a root such as "C:\".</param>
-    public TargetRules(string? programFolder = null, Func<string, bool>? isSupportedDrive = null)
+    /// <param name="readRestartList">Only tests set it.</param>
+    public TargetRules(
+        string? programFolder = null,
+        Func<string, bool>? isSupportedDrive = null,
+        Func<RestartList?>? readRestartList = null)
     {
+        _readRestartList = readRestartList ?? RestartList.Read;
         _isSupportedDrive = isSupportedDrive ?? IsLocalNtfs;
         _users = KnownFolder.GetPath(KnownFolder.UserProfiles);
         _profile = KnownFolder.GetPath(KnownFolder.Profile);
@@ -104,11 +110,12 @@ internal sealed class TargetRules
     }
 
     /// <summary>
-    /// Checks the location of a target folder (rules A2 to A4), but not whether it is behind a redirection.
+    /// Checks the location of a target (rules A2 to A4), but not whether it is behind a redirection.
     /// </summary>
-    /// <returns>Null if the folder is allowed.</returns>
-    public SkipReason? CheckTarget(string path)
+    /// <returns>Null if the target is allowed.</returns>
+    public SkipReason? CheckTarget(TargetPlace place)
     {
+        var path = place.Folder;
         var root = Path.GetPathRoot(path);
         if (root is not [>= 'A' and <= 'Z' or >= 'a' and <= 'z', ':', '\\'])
         {
@@ -117,9 +124,10 @@ internal sealed class TargetRules
 
         var parts = path[root.Length..].Split('\\');
         if (!parts.All(OpenItem.IsValidName)
-            || _noTargets.Contains(path)
             || IsProtectedFolder(path)
-            || _protectedFolders.Any(folder => IsWithin(folder, path))
+            || (place.OnlyFile is { } file
+                ? !OpenItem.IsValidName(file) || IsProtectedFile(place.Path)
+                : _noTargets.Contains(path) || _protectedFolders.Any(folder => IsWithin(folder, path)))
             || (IsWithin(path, _users) && !IsWithin(path, _profile)))
         {
             return SkipReason.Protected;
@@ -171,6 +179,10 @@ internal sealed class TargetRules
             || FileNameEnds.Any(end => name.EndsWith(end, StringComparison.OrdinalIgnoreCase))
             || IsProtectedFolder(Path.GetDirectoryName(path) ?? path);
     }
+
+    /// <summary>Always reads it anew, because an installer can run at any time (rule B14).</summary>
+    /// <returns>Null if the list cannot be read. Then nothing may be deleted.</returns>
+    public RestartList? ReadRestartList() => _readRestartList();
 
     /// <param name="root">Such as "C:\".</param>
     public bool IsSupportedDrive(string root) => _isSupportedDrive(root);

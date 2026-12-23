@@ -84,7 +84,7 @@ internal sealed class PreviewGroupViewModel : ViewModel
 
     public string? Note => _folders.Count == 0
         ? _note
-        : $"Dazu {Texts.Count(_folders.Count, "Ordner", "Ordner")}. Ein Ordner kommt nur weg, wenn er danach leer ist.";
+        : $"{_note} Dazu {Texts.Count(_folders.Count, "Ordner", "Ordner")}. Ein Ordner kommt nur weg, wenn er danach leer ist.".TrimStart();
 
     public string CountItems(long count) => CleanerId == RecycleBinId
         ? Texts.Count(count, "Eintrag", "Einträge")
@@ -99,9 +99,8 @@ internal sealed class PreviewGroupViewModel : ViewModel
         [.. Items.Where(item => item.IsSelected).Select(item => item.Site).OfType<string>()];
 
     public static PreviewGroupViewModel ForFiles(
-        string name, string consequence, IBrush color, AnalysisResult result, ExclusionsViewModel exclusions)
-    {
-        return new PreviewGroupViewModel(
+        string name, string consequence, IBrush color, AnalysisResult result, ExclusionsViewModel exclusions) =>
+        new(
             result.AnalyzerId,
             name,
             consequence,
@@ -115,6 +114,21 @@ internal sealed class PreviewGroupViewModel : ViewModel
                 file)),
             [.. result.Found.Where(item => item.IsDirectory)],
             color);
+
+    /// <summary>The helper takes no paths, so an exclusion keeps everything that it has found for this target.</summary>
+    public static PreviewGroupViewModel ForWindows(
+        string name, string consequence, IBrush color, AnalysisResult result, ExclusionsViewModel exclusions)
+    {
+        var isExcluded = result.Found.Any(item => exclusions.CoversPath(item.Location));
+        return new PreviewGroupViewModel(
+            result.AnalyzerId,
+            name,
+            consequence,
+            result.Found.Where(item => !item.IsDirectory).OrderByDescending(file => file.SizeInBytes).Select(file => new PreviewItemViewModel(
+                file.Location, Texts.Size(file.SizeInBytes), file.SizeInBytes, 1, () => isExcluded, null, file)),
+            [.. result.Found.Where(item => item.IsDirectory)],
+            color,
+            "Dieser Bereich geht nur im Ganzen. Willst du etwas davon behalten, lass ihn in der Auswahl weg. Trifft eine Ausnahme etwas darin, bleibt alles stehen.");
     }
 
     /// <summary>Windows can only empty the bin of a whole drive, so an exclusion keeps all items there.</summary>

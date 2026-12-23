@@ -52,6 +52,7 @@
 
     <DataTemplate DataType="vm:SelectionViewModel"><v:SelectionView /></DataTemplate>
     <DataTemplate DataType="vm:BrowsersViewModel"><v:BrowsersView /></DataTemplate>
+    <DataTemplate DataType="vm:AdministratorViewModel"><v:AdministratorView /></DataTemplate>
     <DataTemplate DataType="vm:PreviewViewModel"><v:PreviewView /></DataTemplate>
     <DataTemplate DataType="vm:CleaningViewModel"><v:CleaningView /></DataTemplate>
     <DataTemplate DataType="vm:ExclusionsViewModel"><v:ExclusionsView /></DataTemplate>

@@ -36,15 +36,14 @@ internal sealed class FolderCleaner : ICleaner
     {
         var run = new Run(this, exclusions, cancellationToken);
         var remaining = items.ToList();
-        foreach (var folder in _target.GetFolders())
+        foreach (var place in _target.GetPlaces())
         {
             // A5: the folder itself is no item. A1: items elsewhere are never touched.
-            var isInFolder = remaining.ToLookup(item =>
-                item.Location.Length > folder.Length && TargetRules.IsWithin(item.Location, folder));
-            if (isInFolder[true].Any())
+            var isInPlace = remaining.ToLookup(item => place.Contains(item.Location));
+            if (isInPlace[true].Any())
             {
-                run.Clean(folder, isInFolder[true]);
-                remaining = [.. isInFolder[false]];
+                run.Clean(place, isInPlace[true]);
+                remaining = [.. isInPlace[false]];
             }
         }
 
@@ -88,6 +87,7 @@ internal sealed class FolderCleaner : ICleaner
         private readonly TargetRules _rules = cleaner._rules.Value;
         private readonly long _now = cleaner._time.GetUtcNow().ToFileTime();
         private readonly List<SkippedItem> _skipped = [];
+        private RestartList _restartList = RestartList.Empty;
         private Stopwatch? _sinceBrowserCheck;
         private bool _isBrowserRunning;
         private int _files;
@@ -105,7 +105,7 @@ internal sealed class FolderCleaner : ICleaner
             }
         }
 
-        public void Clean(string folder, IEnumerable<FoundItem> items)
+        public void Clean(TargetPlace place, IEnumerable<FoundItem> items)
         {
             if (IsStopped())
             {
@@ -118,32 +118,34 @@ internal sealed class FolderCleaner : ICleaner
                 return;
             }
 
-            using var opened = TargetFolder.Open(folder, _rules, out var obstacle);
+            using var opened = TargetFolder.Open(place, _rules, out var obstacle);
             if (opened is null)
             {
                 Skip(items, obstacle!.Reason);
                 return;
             }
 
+            _restartList = opened.RestartList;
+
             var open = new Stack<OpenFolder>();
             try
             {
-                var root = BuildTree(folder, items);
+                var root = BuildTree(place.Folder, items);
                 open.Push(new OpenFolder(opened.Folder, root, root.Folders.Values.GetEnumerator(), null));
-                DeleteFiles(open.Peek(), folder);
+                DeleteFiles(open.Peek(), place);
                 while (open.TryPeek(out var current) && !IsStopped())
                 {
                     if (current.Subfolders.MoveNext())
                     {
-                        if (Open(current, current.Subfolders.Current, folder) is { } subfolder)
+                        if (Open(current, current.Subfolders.Current, place) is { } subfolder)
                         {
                             open.Push(subfolder);
-                            DeleteFiles(subfolder, folder);
+                            DeleteFiles(subfolder, place);
                         }
                     }
                     else
                     {
-                        DeleteFolder(current, folder);
+                        DeleteFolder(current, place);
                         open.Pop().Dispose();
                     }
                 }
@@ -194,7 +196,7 @@ internal sealed class FolderCleaner : ICleaner
         }
 
         /// <summary>Returns null if nothing in the folder can be deleted.</summary>
-        private OpenFolder? Open(OpenFolder parent, Node node, string target)
+        private OpenFolder? Open(OpenFolder parent, Node node, TargetPlace place)
         {
             OpenItem? handle = null;
             try
@@ -212,7 +214,7 @@ internal sealed class FolderCleaner : ICleaner
                 }
 
                 var entry = handle.ReadEntry(out _);
-                var misplaced = entry.IsRedirection ? SkipReason.Redirected : CheckPlace(handle, target, isFolder: true);
+                var misplaced = entry.IsRedirection ? SkipReason.Redirected : CheckPlace(handle, place, isFolder: true);
                 if (misplaced is not null)
                 {
                     SkipAll(node, misplaced.Value);
@@ -240,7 +242,7 @@ internal sealed class FolderCleaner : ICleaner
             }
         }
 
-        private void DeleteFiles(OpenFolder folder, string target)
+        private void DeleteFiles(OpenFolder folder, TargetPlace place)
         {
             if (folder.Node.Files.Count == 0)
             {
@@ -277,7 +279,7 @@ internal sealed class FolderCleaner : ICleaner
                     .All(name => selected.ContainsKey(name) || !existing.Contains(name));
                 if (isComplete)
                 {
-                    DeleteTogether(folder, selected, target);
+                    DeleteTogether(folder, selected, place);
                 }
                 else
                 {
@@ -286,7 +288,7 @@ internal sealed class FolderCleaner : ICleaner
             }
         }
 
-        private void DeleteTogether(OpenFolder folder, Dictionary<string, FoundItem> files, string target)
+        private void DeleteTogether(OpenFolder folder, Dictionary<string, FoundItem> files, TargetPlace place)
         {
             var open = new List<(OpenItem Handle, FoundItem Item, int LinkCount)>();
             var marked = 0;
@@ -312,7 +314,7 @@ internal sealed class FolderCleaner : ICleaner
                 foreach (var (handle, item, _) in open)
                 {
                     failed = item;
-                    if (CheckPlace(handle, target, isFolder: false) is { } misplaced)
+                    if (CheckPlace(handle, place, isFolder: false) is { } misplaced)
                     {
                         reason = misplaced;
                         return;
@@ -358,7 +360,7 @@ internal sealed class FolderCleaner : ICleaner
             }
         }
 
-        private void DeleteFolder(OpenFolder folder, string target)
+        private void DeleteFolder(OpenFolder folder, TargetPlace place)
         {
             if (folder.Node.Item is not { } item)
             {
@@ -379,7 +381,7 @@ internal sealed class FolderCleaner : ICleaner
                     return;
                 }
 
-                if (CheckPlace(folder.Handle, target, isFolder: true) is { } misplaced)
+                if (CheckPlace(folder.Handle, place, isFolder: true) is { } misplaced)
                 {
                     Skip(item, misplaced);
                     return;
@@ -402,6 +404,12 @@ internal sealed class FolderCleaner : ICleaner
                 return SkipReason.Excluded;
             }
 
+            // B14
+            if (_restartList.Covers(item.Location) || (item.IsDirectory && _restartList.NeedsFolder(item.Location)))
+            {
+                return SkipReason.NeededForRestart;
+            }
+
             // B5: only what the preview has shown. The size of a folder means nothing.
             if (entry.Version != item.Version || (!item.IsDirectory && entry.Size != item.SizeInBytes))
             {
@@ -412,10 +420,10 @@ internal sealed class FolderCleaner : ICleaner
         }
 
         // B4: comes on top of opening everything by handle.
-        private SkipReason? CheckPlace(OpenItem item, string target, bool isFolder)
+        private SkipReason? CheckPlace(OpenItem item, TargetPlace place, bool isFolder)
         {
             var path = item.ReadFinalPath();
-            if (path.Length <= target.Length || !TargetRules.IsWithin(path, target))
+            if (!place.Contains(path))
             {
                 return SkipReason.Redirected;
             }

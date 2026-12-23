@@ -16,6 +16,10 @@ public sealed class AnalyzersTests : IDisposable
     public async Task Each_analyzer_finds_only_its_own_files()
     {
         _folder.AddFile(@"Local\Temp\a.tmp");
+        _folder.AddFile(@"Local\CrashDumps\app.exe.1234.dmp");
+        _folder.AddFile(@"Local\Microsoft\Windows\WER\ReportArchive\AppCrash_1\Report.wer");
+        _folder.AddFile(@"Local\Microsoft\Windows\WER\ReportQueue\AppCrash_2\Report.wer");
+        _folder.AddFile(@"Local\Microsoft\Windows\WER\other.txt");
         AddChromium(@"Local\Google\Chrome\User Data\Default");
         AddChromium(@"Local\Google\Chrome\User Data\Profile 1");
         AddChromium(@"Local\Microsoft\Edge\User Data\Default");
@@ -30,7 +34,7 @@ public sealed class AnalyzersTests : IDisposable
 
         var analyzers = Analyzers.Create(
             new UserFolders(_folder.PathOf("Local"), _folder.PathOf("Roaming")),
-            new Lazy<TargetRules>(() => new TargetRules()),
+            new Lazy<TargetRules>(() => new TargetRules(readRestartList: () => RestartList.Empty)),
             new FakeRecycleBin(),
             new ShiftedTime(TimeSpan.FromDays(2)));
         var token = TestContext.Current.CancellationToken;
@@ -44,11 +48,18 @@ public sealed class AnalyzersTests : IDisposable
         Assert.Equal(
             [
                 "browser.brave.cache", "browser.chrome.cache", "browser.edge.cache", "browser.firefox.cache",
-                "browser.opera.cache", "browser.operagx.cache", "browser.vivaldi.cache", "user.recyclebin",
-                "user.temp",
+                "browser.opera.cache", "browser.operagx.cache", "browser.vivaldi.cache", "user.crashreports",
+                "user.recyclebin", "user.temp",
             ],
             files.Keys.Order(StringComparer.Ordinal));
         Assert.Equal([@"Local\Temp\a.tmp"], files["user.temp"]);
+        Assert.Equal(
+            [
+                @"Local\CrashDumps\app.exe.1234.dmp",
+                @"Local\Microsoft\Windows\WER\ReportArchive\AppCrash_1\Report.wer",
+                @"Local\Microsoft\Windows\WER\ReportQueue\AppCrash_2\Report.wer",
+            ],
+            files["user.crashreports"]);
         Assert.Equal(
             [
                 .. ChromiumCache(@"Local\Google\Chrome\User Data\Default"),

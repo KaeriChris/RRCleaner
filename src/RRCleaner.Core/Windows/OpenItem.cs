@@ -27,6 +27,7 @@ internal sealed unsafe partial class OpenItem : IDisposable
     private const uint DirectoryFile = 0x1;
     private const uint NonDirectoryFile = 0x40;
     private const uint SynchronousIo = 0x20;
+    private const uint CompleteIfOplocked = 0x100;
     private const uint OpenReparsePoint = 0x200000; // Opens a redirection itself, not its destination.
     private const uint CaseInsensitive = 0x40;
 
@@ -236,11 +237,26 @@ internal sealed unsafe partial class OpenItem : IDisposable
             IoStatusBlock status;
             var result = NtCreateFile(
                 out var handle, access, &attributes, &status, null, 0, share, FileOpen,
-                kind | SynchronousIo | OpenReparsePoint, null, 0);
+                kind | SynchronousIo | OpenReparsePoint | CompleteIfOplocked, null, 0);
             GC.KeepAlive(this);
-            return result >= 0
-                ? new OpenItem(new SafeFileHandle(handle, ownsHandle: true), name)
-                : throw new Win32Exception(RtlNtStatusToDosError(result));
+            if (result < 0)
+            {
+                throw new Win32Exception(RtlNtStatusToDosError(result));
+            }
+
+            var item = new OpenItem(new SafeFileHandle(handle, ownsHandle: true), name);
+
+            // Another program holds the file and has to let go first (oplock). It may never do so, and waiting for it
+            // cannot be cancelled. That counts as in use.
+            const int OplockBreakInProgress = 0x108;
+            const int SharingViolation = 32;
+            if (result == OplockBreakInProgress)
+            {
+                item.Dispose();
+                throw new Win32Exception(SharingViolation);
+            }
+
+            return item;
         }
     }
 

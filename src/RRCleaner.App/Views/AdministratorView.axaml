@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:RRCleaner.App.ViewModels"
+             x:Class="RRCleaner.App.Views.AdministratorView" x:DataType="vm:AdministratorViewModel">
+  <ScrollViewer>
+    <StackPanel VerticalAlignment="Center" Margin="44,32" Spacing="20">
+      <TextBlock Classes="h1" Text="Windows fragt gleich nach Adminrechten" />
+      <TextBlock Classes="lead" Text="Dateien von Windows darf nur ein Administrator ansehen und löschen. Dafür startet ein kleines Hilfsprogramm, das sich danach wieder beendet." />
+      <Border Classes="notice" HorizontalAlignment="Left" MaxWidth="640">
+        <TextBlock Text="RRCleaner ist nicht signiert, deshalb kennt Windows den Herausgeber nicht. Das Hilfsprogramm heißt „RRCleaner.Helper.exe“ und liegt im selben Ordner wie RRCleaner." />
+      </Border>
+      <WrapPanel>
+        <Button Classes="primary" MinHeight="48" FontSize="16" Margin="0,0,10,10" Command="{Binding Continue}" Content="Weiter" />
+        <Button MinHeight="48" FontSize="16" Margin="0,0,10,10" Command="{Binding LeaveOut}" Content="Ohne Windows-Dateien weiter" />
+        <Button MinHeight="48" FontSize="16" Margin="0,0,0,10" Command="{Binding Back}" Content="Zurück" />
+      </WrapPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

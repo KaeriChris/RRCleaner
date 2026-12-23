@@ -53,6 +53,21 @@ public class RenderTests
         preview.Groups.Single(group => group.Name == "Papierkorb").IsOpen = true;
         Draw(window, "recycle-bin", @"C:\Users\Kim\Desktop\Fotos alt");
 
+        using var helper = new FakeHelper(computer);
+        computer.OnHelperStart = () => helper;
+        main.ShowSelection.Execute(null);
+        main.Selection.IsWindowsTempSelected = main.Selection.AreWindowsCrashReportsSelected = true;
+        main.Selection.Start.Execute(null);
+        Draw(window, "administrator", "Windows fragt gleich nach Adminrechten");
+        ((AdministratorViewModel)main.Page).Continue.Execute(null);
+        preview = Assert.IsType<PreviewViewModel>(main.Page);
+        await ViewModelTests.WaitAsync(preview);
+        preview.Groups.Single(group => group.Name == "Temporäre Dateien von Windows").IsOpen = true;
+        Draw(window, "windows", @"C:\Windows\Temp\setup\a.log");
+        helper.End();
+        Draw(window, "expired", "Diese Vorschau ist abgelaufen.");
+        preview = await ViewModelTests.PreviewAsync(main);
+
         using var pause = new ManualResetEventSlim();
         computer.CleanerResults["user.temp"] = (items, _) =>
         {

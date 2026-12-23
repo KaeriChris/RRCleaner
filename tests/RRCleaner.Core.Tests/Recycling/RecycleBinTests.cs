@@ -2,6 +2,7 @@ using RRCleaner.Core.Analysis;
 using RRCleaner.Core.Cleaning;
 using RRCleaner.Core.Exclusions;
 using RRCleaner.Core.Recycling;
+using RRCleaner.Core.Windows;
 using Xunit;
 
 namespace RRCleaner.Core.Tests.Recycling;
@@ -15,7 +16,11 @@ public class RecycleBinTests
     private static readonly RecycledItem OnStick = new(@"E:\Notiz.txt", 1, @"E:\$Recycle.Bin\S-1\$R4.txt", 4);
 
     private readonly FakeRecycleBin _bin = new(Letter, Folder, Film, OnStick);
-    private readonly Lazy<TargetRules> _rules = new(() => new TargetRules(isSupportedDrive: drive => drive != @"E:\"));
+    private readonly Lazy<TargetRules> _rules;
+    private RestartList? _restartList = RestartList.Empty;
+
+    public RecycleBinTests() => _rules = new(() =>
+        new TargetRules(isSupportedDrive: drive => drive != @"E:\", readRestartList: () => _restartList));
 
     [Fact]
     public void Lists_only_local_drives()
@@ -39,6 +44,34 @@ public class RecycleBinTests
         Assert.Equal((3, 9510L), (result.DeletedFiles, result.FreedBytes));
         Assert.Empty(result.Skipped);
         Assert.Equal([OnStick], _bin.Items);
+    }
+
+    // T43, T44
+    [Theory]
+    [InlineData(@"\??\C:\$Recycle.Bin\S-1\$R1.docx")]
+    [InlineData(@"!\??\c:\$recycle.bin\S-1\$R2\inner.jpg")]
+    public void Keeps_everything_on_a_drive_if_Windows_needs_an_item_for_the_next_restart(string entry)
+    {
+        var items = Analyze().OfType<FoundItem>().ToList();
+        _restartList = RestartList.Parse([entry, ""]);
+
+        Assert.Contains(new SkippedItem(@"C:\", SkipReason.NeededForRestart), Analyze());
+        var result = Clean(items);
+
+        Assert.Equal([new SkippedItem(@"C:\", SkipReason.NeededForRestart)], result.Skipped);
+        Assert.Equal([Letter, Folder, OnStick], _bin.Items);
+    }
+
+    // T44
+    [Fact]
+    public void Keeps_everything_if_the_list_for_the_restart_is_unreadable()
+    {
+        var items = Analyze().OfType<FoundItem>().ToList();
+        _restartList = null;
+
+        Assert.All(Analyze(), entry => Assert.IsType<SkippedItem>(entry));
+        Assert.Equal(0, Clean(items).DeletedFiles);
+        Assert.Equal([Letter, Folder, Film, OnStick], _bin.Items);
     }
 
     // T41

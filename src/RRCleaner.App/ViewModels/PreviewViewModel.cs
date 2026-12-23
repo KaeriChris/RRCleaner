@@ -1,8 +1,10 @@
 using Avalonia.Media;
 using RRCleaner.App.Services;
 using RRCleaner.Core.Analysis;
+using RRCleaner.Core.Cleaning;
 using RRCleaner.Core.Cookies;
 using RRCleaner.Core.Exclusions;
+using RRCleaner.Core.Helper;
 
 namespace RRCleaner.App.ViewModels;
 
@@ -13,16 +15,26 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
         [.. new[] { "#23A96A", "#E3C56A", "#075033", "#A9DFC3", "#D98A55", "#8FA63B", "#9AA5A0", "#C9A48A", "#5B8FA8" }
             .Select(Brush.Parse)];
 
+    private static readonly IBrush CrashReportsColor = Brush.Parse("#BFD98A");
+    private static readonly IBrush WindowsTempColor = Brush.Parse("#7D6B91");
+    private static readonly IBrush WindowsCrashReportsColor = Brush.Parse("#8C6D46");
+
     private readonly IComputer _computer;
     private readonly SelectionViewModel _selection;
     private readonly ExclusionsViewModel _exclusions;
     private CancellationTokenSource _cancellation = new();
+    private bool _withWindows;
+    private ISystemHelper? _helper;
+    private bool _isExpired;
     private bool _isChecking = true;
     private double _progress;
     private string _currentStep = "";
 
-    public PreviewViewModel(IComputer computer, SelectionViewModel selection, ExclusionsViewModel exclusions)
+    /// <param name="withWindows">Whether to ask for administrator rights if something selected needs them.</param>
+    public PreviewViewModel(
+        IComputer computer, SelectionViewModel selection, ExclusionsViewModel exclusions, bool withWindows)
     {
+        _withWindows = withWindows;
         _computer = computer;
         _selection = selection;
         _exclusions = exclusions;
@@ -51,7 +63,7 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
 
     public Command Delete { get; }
 
-    public bool CanDelete => !IsChecking && (TotalCount > 0 || TotalCookies > 0);
+    public bool CanDelete => !IsChecking && !IsExpired && (TotalCount > 0 || TotalCookies > 0);
 
     public IReadOnlyList<PreviewGroupViewModel> Groups { get; private set; } = [];
 
@@ -66,6 +78,21 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
         private set
         {
             if (Set(ref _isChecking, value))
+            {
+                Notify(nameof(CanDelete));
+            }
+        }
+    }
+
+    /// <summary>
+    /// The helper has ended, for example after 15 minutes without a command. Only it could delete what it has found.
+    /// </summary>
+    public bool IsExpired
+    {
+        get => _isExpired;
+        private set
+        {
+            if (Set(ref _isExpired, value))
             {
                 Notify(nameof(CanDelete));
             }
@@ -117,9 +144,18 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
 
     private long TotalCookies => Groups.Where(group => group.IsCookies).Sum(group => group.Count);
 
-    /// <summary>Stops a running check and lets go of the exclusions.</summary>
+    /// <summary>Hands the helper over to the deletion. The caller must dispose it.</summary>
+    public ISystemHelper? TakeHelper()
+    {
+        var helper = _helper;
+        _helper = null;
+        return helper;
+    }
+
+    /// <summary>Stops a running check, ends the helper and lets go of the exclusions.</summary>
     public void Dispose()
     {
+        TakeHelper()?.Dispose();
         _cancellation.Cancel();
         _cancellation.Dispose();
         _exclusions.Changed -= OnExclusionsChanged;
@@ -131,6 +167,12 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
         _cancellation = new CancellationTokenSource();
         Progress = 0;
         IsChecking = true;
+        if (_helper is { Ended.IsCompleted: true })
+        {
+            TakeHelper()!.Dispose();
+        }
+
+        IsExpired = false;
         try
         {
             await CheckAsync(_cancellation.Token);
@@ -152,7 +194,24 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
         var analyzers = _computer.GetAnalyzers().ToDictionary(analyzer => analyzer.Id);
         var browsers = _selection.Browsers.Where(browser => browser.HasSelection).ToList();
         double done = 0;
-        var total = (_selection.IsTempSelected ? 1 : 0) + (_selection.IsRecycleBinSelected ? 1 : 0) + browsers.Count;
+        // First, so that the user can answer and then leave.
+        if (_selection.NeedsAdministrator)
+        {
+            CurrentStep = "Warte auf Adminrechte …";
+            await StartHelperAsync(staying, cancellationToken);
+            foreach (var analyzer in _helper?.Analyzers ?? [])
+            {
+                analyzers.Add(analyzer.Id, analyzer);
+            }
+        }
+
+        var checksWindowsTemp = _selection.IsWindowsTempSelected && _helper is not null;
+        var checksWindowsCrashReports = _selection.AreWindowsCrashReportsSelected && _helper is not null;
+        var total = browsers.Count + new[]
+        {
+            _selection.IsTempSelected, _selection.AreCrashReportsSelected, _selection.IsRecycleBinSelected,
+            checksWindowsTemp, checksWindowsCrashReports,
+        }.Count(isChecked => isChecked);
 
         if (_selection.IsTempSelected)
         {
@@ -162,6 +221,39 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
                 "Temporäre Dateien",
                 "Programme legen sie bei Bedarf neu an.",
                 Colors[0]);
+            Progress = ++done / total;
+        }
+
+        if (_selection.AreCrashReportsSelected)
+        {
+            CurrentStep = "Absturzberichte …";
+            await AnalyzeAsync(
+                "user.crashreports",
+                "Absturzberichte",
+                "Alte Abstürze von Programmen lassen sich danach nicht mehr untersuchen.",
+                CrashReportsColor);
+            Progress = ++done / total;
+        }
+
+        if (checksWindowsTemp)
+        {
+            CurrentStep = "Temporäre Dateien von Windows …";
+            await AnalyzeAsync(
+                SystemTargets.Temp,
+                "Temporäre Dateien von Windows",
+                "Windows und seine Dienste legen sie bei Bedarf neu an.",
+                WindowsTempColor);
+            Progress = ++done / total;
+        }
+
+        if (checksWindowsCrashReports)
+        {
+            CurrentStep = "Absturzberichte von Windows …";
+            await AnalyzeAsync(
+                SystemTargets.CrashReports,
+                "Absturzberichte von Windows",
+                "Alte Bluescreens und Abstürze von Diensten lassen sich danach nicht mehr untersuchen.",
+                WindowsCrashReportsColor);
             Progress = ++done / total;
         }
 
@@ -224,9 +316,14 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
                 {
                     // There can be very many files.
                     groups.Add(await Task.Run(
-                        () => id == PreviewGroupViewModel.RecycleBinId
-                            ? PreviewGroupViewModel.ForRecycleBin(name, consequence, color, result, _exclusions)
-                            : PreviewGroupViewModel.ForFiles(name, consequence, color, result, _exclusions),
+                        () => id switch
+                        {
+                            PreviewGroupViewModel.RecycleBinId =>
+                                PreviewGroupViewModel.ForRecycleBin(name, consequence, color, result, _exclusions),
+                            SystemTargets.Temp or SystemTargets.CrashReports =>
+                                PreviewGroupViewModel.ForWindows(name, consequence, color, result, _exclusions),
+                            _ => PreviewGroupViewModel.ForFiles(name, consequence, color, result, _exclusions),
+                        },
                         cancellationToken));
                 }
             }
@@ -248,6 +345,61 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
                     staying.Add(new StayingItem($"{name}: {profile.Problem}", Restart));
                 }
             }
+        }
+    }
+
+    /// <summary>Adds the reason to <paramref name="staying"/> if there is no helper afterwards.</summary>
+    private async Task StartHelperAsync(List<StayingItem> staying, CancellationToken cancellationToken)
+    {
+        if (_helper is not null)
+        {
+            return;
+        }
+
+        var ask = new Command(() =>
+        {
+            _withWindows = true;
+            Restart.Execute(null);
+        });
+        ISystemHelper? helper = null;
+        try
+        {
+            if (_withWindows)
+            {
+                helper = await _computer.StartHelperAsync(cancellationToken);
+            }
+
+            if (helper is null)
+            {
+                staying.Add(new StayingItem("Alles unter „Windows“, weil Adminrechte fehlen", ask));
+            }
+        }
+        catch (IOException)
+        {
+            staying.Add(new StayingItem("Alles unter „Windows“, weil sich das Hilfsprogramm nicht starten ließ", ask));
+        }
+
+        // Checking again for another reason must not bring up a question that did not work out.
+        _withWindows = helper is not null;
+        if (cancellationToken.IsCancellationRequested)
+        {
+            helper?.Dispose();
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        if (helper is not null)
+        {
+            _helper = helper;
+            _ = WatchAsync(helper);
+        }
+    }
+
+    private async Task WatchAsync(ISystemHelper helper)
+    {
+        await helper.Ended;
+        if (_helper == helper)
+        {
+            IsExpired = true;
         }
     }
 

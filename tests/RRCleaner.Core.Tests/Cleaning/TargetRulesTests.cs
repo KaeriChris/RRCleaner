@@ -39,7 +39,7 @@ public class TargetRulesTests
     [Theory]
     [MemberData(nameof(ForbiddenTargets))]
     public void Forbidden_targets_are_refused(string path) =>
-        Assert.Equal(SkipReason.Protected, _rules.CheckTarget(path));
+        Assert.Equal(SkipReason.Protected, _rules.CheckTarget(new TargetPlace(path)));
 
     [Theory]
     [InlineData(@"\\server\share\Temp")]
@@ -47,7 +47,7 @@ public class TargetRulesTests
     [InlineData("Temp")]
     [InlineData("")]
     public void Only_drives_are_allowed(string path) =>
-        Assert.Equal(SkipReason.UnsupportedDrive, _rules.CheckTarget(path));
+        Assert.Equal(SkipReason.UnsupportedDrive, _rules.CheckTarget(new TargetPlace(path)));
 
     [Fact]
     public void Real_targets_are_allowed()
@@ -55,11 +55,39 @@ public class TargetRulesTests
         var local = KnownFolder.GetPath(KnownFolder.LocalAppData);
         var roaming = KnownFolder.GetPath(KnownFolder.RoamingAppData);
 
-        Assert.Null(_rules.CheckTarget($@"{local}\Temp"));
-        Assert.Null(_rules.CheckTarget($@"{local}\Microsoft\Edge\User Data\Default\Cache"));
-        Assert.Null(_rules.CheckTarget($@"{local}\Mozilla\Firefox\Profiles\x.default-release\cache2"));
-        Assert.Null(_rules.CheckTarget($@"{roaming}\Opera Software\Opera Stable\Default\Code Cache"));
-        Assert.Null(new TargetRules().CheckTarget($@"{local}\Temp"));
+        Assert.Null(_rules.CheckTarget(new TargetPlace($@"{local}\Temp")));
+        Assert.Null(_rules.CheckTarget(new TargetPlace($@"{local}\Microsoft\Edge\User Data\Default\Cache")));
+        Assert.Null(_rules.CheckTarget(new TargetPlace($@"{local}\Mozilla\Firefox\Profiles\x.default-release\cache2")));
+        Assert.Null(_rules.CheckTarget(new TargetPlace($@"{roaming}\Opera Software\Opera Stable\Default\Code Cache")));
+        Assert.Null(new TargetRules().CheckTarget(new TargetPlace($@"{local}\Temp")));
+    }
+
+    [Fact]
+    public void Single_files_are_allowed_in_folders_that_are_no_targets_themselves()
+    {
+        var windows = KnownFolder.GetPath(KnownFolder.Windows);
+
+        Assert.Null(_rules.CheckTarget(new TargetPlace(windows, "MEMORY.DMP")));
+        Assert.Equal(SkipReason.Protected, _rules.CheckTarget(new TargetPlace(windows, @"System32\ntdll.dll")));
+        Assert.Equal(SkipReason.Protected, _rules.CheckTarget(new TargetPlace(windows, "")));
+        Assert.Equal(SkipReason.Protected, _rules.CheckTarget(new TargetPlace($@"{windows}\System32", "MEMORY.DMP")));
+        Assert.Equal(SkipReason.Protected, _rules.CheckTarget(new TargetPlace(windows, "NTUSER.DAT")));
+        Assert.Equal(SkipReason.Protected, _rules.CheckTarget(new TargetPlace(@"C:\Users\SomeoneElse", "a.dmp")));
+    }
+
+    // C3
+    [Fact]
+    public void Targets_of_the_helper_are_allowed_and_never_in_a_profile()
+    {
+        var targets = FolderTarget.OfSystem(SystemFolders.OfThisComputer());
+
+        Assert.Equal(SystemTargets.All, targets.Select(target => target.Id));
+        Assert.All(targets, target => Assert.Equal(TimeSpan.FromHours(24), target.MinimumAge));
+        Assert.All(targets.SelectMany(target => target.GetPlaces()), place =>
+        {
+            Assert.Null(_rules.CheckTarget(place));
+            Assert.False(TargetRules.IsWithin(place.Folder, KnownFolder.GetPath(KnownFolder.UserProfiles)));
+        });
     }
 
     [Theory]

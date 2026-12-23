@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- No console window. It has no window of its own either. -->
+    <OutputType>WinExe</OutputType>
+    <!-- Windows shows this name when it asks for administrator rights. -->
+    <AssemblyTitle>RRCleaner-Hilfsprogramm</AssemblyTitle>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\RRCleaner.App\Assets\RRCleaner.ico</ApplicationIcon>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!--
+      Any program of the user can set DOTNET_ variables for the helper. Without these two parts of .NET, they can
+      neither load a foreign DLL nor write a file. Both are already left out by default, but that could change.
+    -->
+    <EventSourceSupport>false</EventSourceSupport>
+    <IlcStandaloneGCSupport>false</IlcStandaloneGCSupport>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
+    <PublishAot>true</PublishAot>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RRCleaner.Core\RRCleaner.Core.csproj" />
+    <!-- Windows then takes the DLLs that the program names only from System32 (rule C4 in docs/loeschregeln.md). -->
+    <LinkerArg Include="/DEPENDENTLOADFLAG:0x800" />
+  </ItemGroup>
+
+  <Target Name="RemoveDebugFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+
+</Project>

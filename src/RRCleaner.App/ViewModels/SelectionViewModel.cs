@@ -8,7 +8,10 @@ internal sealed class SelectionViewModel : ViewModel
 {
     private readonly ExclusionsViewModel _exclusions;
     private bool _isTempSelected = true;
+    private bool _areCrashReportsSelected = true;
     private bool _isRecycleBinSelected;
+    private bool _isWindowsTempSelected = true;
+    private bool _areWindowsCrashReportsSelected = true;
 
     public SelectionViewModel(IComputer computer, ExclusionsViewModel exclusions)
     {
@@ -41,26 +44,39 @@ internal sealed class SelectionViewModel : ViewModel
     public bool IsTempSelected
     {
         get => _isTempSelected;
-        set
-        {
-            if (Set(ref _isTempSelected, value))
-            {
-                NotifyAll();
-            }
-        }
+        set => Select(ref _isTempSelected, value);
+    }
+
+    /// <summary>Reports about crashed programs of the user.</summary>
+    public bool AreCrashReportsSelected
+    {
+        get => _areCrashReportsSelected;
+        set => Select(ref _areCrashReportsSelected, value);
     }
 
     public bool IsRecycleBinSelected
     {
         get => _isRecycleBinSelected;
-        set
-        {
-            if (Set(ref _isRecycleBinSelected, value))
-            {
-                NotifyAll();
-            }
-        }
+        set => Select(ref _isRecycleBinSelected, value);
     }
+
+    public bool IsWindowsTempSelected
+    {
+        get => _isWindowsTempSelected;
+        set => Select(ref _isWindowsTempSelected, value);
+    }
+
+    public bool AreWindowsCrashReportsSelected
+    {
+        get => _areWindowsCrashReportsSelected;
+        set => Select(ref _areWindowsCrashReportsSelected, value);
+    }
+
+    public bool NeedsAdministrator => IsWindowsTempSelected || AreWindowsCrashReportsSelected;
+
+    public string Hint => NeedsAdministrator
+        ? "Für die Windows-Dateien fragt Windows nach Adminrechten."
+        : "Dafür sind keine Adminrechte nötig.";
 
     public bool AreExclusionsBroken => _exclusions.IsBroken;
 
@@ -70,6 +86,18 @@ internal sealed class SelectionViewModel : ViewModel
         ? "Nichts ausgewählt"
         : $"{Texts.Count(SelectedCount, "Bereich", "Bereiche")} ausgewählt";
 
-    private int SelectedCount => (IsTempSelected ? 1 : 0) + (IsRecycleBinSelected ? 1 : 0)
+    private int SelectedCount =>
+        new[]
+        {
+            IsTempSelected, AreCrashReportsSelected, IsRecycleBinSelected, IsWindowsTempSelected, AreWindowsCrashReportsSelected,
+        }.Count(isSelected => isSelected)
         + Browsers.Sum(browser => (browser.IsCacheSelected ? 1 : 0) + (browser.SelectedSiteCount > 0 ? 1 : 0));
+
+    private void Select(ref bool field, bool value)
+    {
+        if (Set(ref field, value, ""))
+        {
+            NotifyAll();
+        }
+    }
 }

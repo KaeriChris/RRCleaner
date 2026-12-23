@@ -1,10 +1,12 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using RRCleaner.Core.Analysis;
 using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cleaning;
 using RRCleaner.Core.Exclusions;
 using RRCleaner.Core.Windows;
+using Microsoft.Win32.SafeHandles;
 using Xunit;
 
 namespace RRCleaner.Core.Tests.Cleaning;
@@ -447,6 +449,50 @@ public sealed class FolderCleanerTests : IDisposable
         Assert.Empty(Directory.GetFileSystemEntries(_target));
     }
 
+    // A1, B4
+    [Fact]
+    public void Deletes_a_single_file_and_nothing_else_in_its_folder()
+    {
+        var file = _folder.AddFile(@"Temp\memory.dmp", "123");
+        var neighbour = _folder.AddFile(@"Temp\memory.dmp2");
+        _folder.AddFile(@"Temp\sub\MEMORY.DMP");
+        var target = new FolderTarget("test", () => [], Day, Files: [_folder.PathOf(@"Temp\MEMORY.DMP"), _folder.PathOf("missing.dmp")]);
+
+        Assert.Equal(
+            [new SkippedItem(_folder.PathOf(@"Temp\MEMORY.DMP"), SkipReason.TooRecent)],
+            new FolderAnalyzer(target, Rules()).Analyze(TestContext.Current.CancellationToken));
+        var found = new FolderAnalyzer(target, Rules(), new ShiftedTime(Later))
+            .Analyze(TestContext.Current.CancellationToken).Cast<FoundItem>();
+        Assert.Equal(3, Assert.Single(found).SizeInBytes);
+        var result = Clean(
+            [.. found, .. ReadItems(_target).Where(item => item.Location != file)],
+            new FolderCleaner(target, Rules(), _ => false, new ShiftedTime(Later)));
+
+        Assert.Equal((1, 0, 3L), (result.DeletedFiles, result.DeletedFolders, result.FreedBytes));
+        Assert.False(File.Exists(file));
+        Assert.True(File.Exists(neighbour));
+        Assert.True(File.Exists(_folder.PathOf(@"Temp\sub\MEMORY.DMP")));
+    }
+
+    // T3
+    [Fact]
+    public void Never_follows_a_link_in_place_of_a_single_file()
+    {
+        var outside = _folder.AddFile("precious.txt");
+        var link = _folder.PathOf(@"Temp\MEMORY.DMP");
+        File.CreateSymbolicLink(link, outside);
+        var target = new FolderTarget("test", () => [], Files: [link]);
+
+        Assert.Equal(
+            [new SkippedItem(link, SkipReason.Redirected)],
+            new FolderAnalyzer(target, Rules()).Analyze(TestContext.Current.CancellationToken));
+        var result = Clean(ReadItems(_target), new FolderCleaner(target, Rules(), _ => false));
+
+        Assert.Equal([new SkippedItem(link, SkipReason.Redirected)], result.Skipped);
+        Assert.True(File.Exists(outside));
+        Assert.True(File.Exists(link));
+    }
+
     // T1, A4
     [Fact]
     public void Refuses_a_target_with_the_program_in_it_or_on_a_foreign_drive()
@@ -466,17 +512,182 @@ public sealed class FolderCleanerTests : IDisposable
         Assert.True(File.Exists(file));
     }
 
+    // T10: with such a lock, opening the file would normally wait until the other program lets go.
+    [Fact]
+    public async Task Does_not_wait_for_a_program_that_holds_a_file()
+    {
+        const uint RequestBatchOplock = 0x90008;
+        const int Pending = 997;
+        var held = _folder.AddFile(@"Temp\held.txt");
+        var other = _folder.AddFile(@"Temp\other.txt");
+        var items = Analyze();
+
+        // Not opened by .NET, which would take the end of the lock for its own request.
+        const int GenericRead = unchecked((int)0x80000000);
+        const int Overlapped = 0x40000000;
+        using var handle = CreateFileW(
+            held, (FileAccess)GenericRead, FileShare.ReadWrite | FileShare.Delete, 0, FileMode.Open, Overlapped, 0);
+        var overlapped = Marshal.AllocHGlobal(64);
+        for (var i = 0; i < 64; i++)
+        {
+            Marshal.WriteByte(overlapped, i, 0);
+        }
+
+        // The memory must outlive the lock, so it is not released.
+        Assert.False(DeviceIoControl(handle, RequestBatchOplock, 0, 0, 0, 0, 0, overlapped));
+        Assert.Equal(Pending, Marshal.GetLastPInvokeError());
+
+        var result = await Task.Run(() => Clean(items), TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+
+        Assert.Equal([new SkippedItem(held, SkipReason.InUse)], result.Skipped);
+        Assert.True(File.Exists(held));
+        Assert.False(File.Exists(other));
+    }
+
+    // T43
+    [Fact]
+    public void Keeps_what_Windows_needs_for_the_next_restart()
+    {
+        var source = _folder.AddFile(@"Temp\setup\new version.dll");
+        var destination = _folder.AddFile(@"Temp\setup\old version.dll");
+        var deleted = _folder.AddFile(@"Temp\deleted.tmp");
+        var folder = _folder.AddFolder(@"Temp\whole folder");
+        var inner = _folder.AddFile(@"Temp\whole folder\sub\inner.txt");
+        var future = _folder.AddFolder(@"Temp\future");
+        var other = _folder.AddFile(@"Temp\setup\other.txt");
+        var similar = _folder.AddFile(@"Temp\whole folder 2\file.txt");
+        string[] entries =
+        [
+            @"\??\" + deleted, "",
+            @"\??\" + source, @"!\??\" + destination.ToUpperInvariant(),
+            @"*1\??\" + folder, "",
+            @"\??\C:\Missing\file.txt", @"\??\" + future + @"\not there yet.dll",
+        ];
+        var rules = Rules(() => RestartList.Parse(entries));
+        var target = new FolderTarget("test", () => [_target]);
+
+        var analysis = new FolderAnalyzer(target, rules).Analyze(TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            new[] { deleted, destination, folder, future, source }.Order(StringComparer.Ordinal),
+            analysis.OfType<SkippedItem>().Where(item => item.Reason == SkipReason.NeededForRestart)
+                .Select(item => item.Location).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            new[] { other, similar, Path.GetDirectoryName(similar)! }.Order(StringComparer.Ordinal),
+            analysis.OfType<FoundItem>().Select(item => item.Location).Order(StringComparer.Ordinal));
+
+        // Even if the preview had offered everything.
+        var result = Clean(Analyze(), new FolderCleaner(target, rules, _ => false));
+
+        Assert.Equal((2, 1), (result.DeletedFiles, result.DeletedFolders));
+        Assert.All([source, destination, deleted, inner], file => Assert.True(File.Exists(file)));
+        Assert.True(Directory.Exists(future));
+        Assert.Contains(new SkippedItem(inner, SkipReason.NeededForRestart), result.Skipped);
+    }
+
+    // T43
+    [Fact]
+    public void Recognises_short_names_on_the_list_for_the_restart()
+    {
+        var file = _folder.AddFile(@"Temp\a rather long folder\a rather long name.txt");
+        var shortName = GetShortPath(file);
+        Assert.SkipWhen(shortName == file, "This drive has no short names.");
+        var future = GetShortPath(Path.GetDirectoryName(file)!) + @"\not there yet.txt";
+
+        var list = RestartList.Parse([@"\??\" + shortName, "", @"\??\C:\x", @"!\??\" + future])!;
+
+        Assert.True(list.Covers(file));
+        Assert.True(list.Covers(_folder.PathOf(@"Temp\a rather long folder\not there yet.txt")));
+    }
+
+    // T44
+    [Fact]
+    public void Keeps_what_an_installer_has_added_since_the_preview()
+    {
+        var added = _folder.AddFile(@"Temp\added.txt");
+        var other = _folder.AddFile(@"Temp\other.txt");
+        string[] entries = [];
+        var rules = Rules(() => RestartList.Parse(entries));
+        var target = new FolderTarget("test", () => [_target]);
+        var items = new FolderAnalyzer(target, rules).Analyze(TestContext.Current.CancellationToken).OfType<FoundItem>().ToList();
+        Assert.Equal(2, items.Count);
+
+        entries = [@"\??\" + added, ""];
+        var result = Clean(items, new FolderCleaner(target, rules, _ => false));
+
+        Assert.Equal([new SkippedItem(added, SkipReason.NeededForRestart)], result.Skipped);
+        Assert.True(File.Exists(added));
+        Assert.False(File.Exists(other));
+    }
+
+    // T44
+    [Theory]
+    [InlineData(false, SkipReason.UnknownRestart)]
+    [InlineData(true, SkipReason.NeededForRestart)]
+    public void Keeps_the_whole_target_if_the_list_is_unreadable_or_names_the_target(bool isReadable, SkipReason reason)
+    {
+        var file = _folder.AddFile(@"Temp\file.txt");
+        var items = Analyze();
+        var rules = Rules(() => isReadable ? RestartList.Parse([@"\??\" + _folder.Root + @"\", ""]) : null);
+        var target = new FolderTarget("test", () => [_target]);
+
+        Assert.Equal(
+            [new SkippedItem(_target, reason)],
+            new FolderAnalyzer(target, rules).Analyze(TestContext.Current.CancellationToken));
+        Assert.Equal([new SkippedItem(file, reason)], Clean(items, new FolderCleaner(target, rules, _ => false)).Skipped);
+        Assert.True(File.Exists(file));
+    }
+
+    // T43, T44
+    [Fact]
+    public void Keeps_a_single_file_that_Windows_needs_for_the_next_restart()
+    {
+        var file = _folder.AddFile(@"Temp\MEMORY.DMP");
+        var target = new FolderTarget("test", () => [], Files: [file]);
+        var rules = Rules(() => RestartList.Parse([@"\??\" + file, ""]));
+
+        Assert.Equal(
+            [new SkippedItem(file, SkipReason.NeededForRestart)],
+            new FolderAnalyzer(target, rules).Analyze(TestContext.Current.CancellationToken));
+        Clean(Analyze(), new FolderCleaner(target, rules, _ => false));
+
+        Assert.True(File.Exists(file));
+    }
+
     [Fact]
     public void Reports_what_Windows_says_about_open_files()
     {
         var file = _folder.AddFile(@"Temp\file.txt");
-        using var target = TargetFolder.Open(_target, new TargetRules(), out _);
+        using var target = TargetFolder.Open(new TargetPlace(_target), Rules().Value, out _);
         using var first = target!.Folder.OpenFile("file.txt");
 
         Assert.Equal(32, Assert.Throws<Win32Exception>(() => target.Folder.OpenFile("file.txt")).NativeErrorCode);
         Assert.Equal(file, first.ReadFinalPath());
         Assert.False(target.Folder.IsSynced());
     }
+
+    private static unsafe string GetShortPath(string path)
+    {
+        var buffer = stackalloc char[1024];
+        var length = GetShortPathNameW(path, buffer, 1024);
+        return new string(buffer, 0, (int)length);
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern unsafe uint GetShortPathNameW(string path, char* shortPath, uint length);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern SafeFileHandle CreateFileW(
+        string path, FileAccess access, FileShare share, nint security, FileMode mode, int flags, nint template);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeviceIoControl(
+        SafeFileHandle file, uint code, nint input, int inputSize, nint output, int outputSize, nint returned, nint overlapped);
 
     private void AddDatabase()
     {
@@ -497,7 +708,9 @@ public sealed class FolderCleanerTests : IDisposable
         while (File.GetLastWriteTimeUtc(clock) <= File.GetLastWriteTimeUtc(file));
     }
 
-    private static Lazy<TargetRules> Rules() => new(() => new TargetRules());
+    // Never with the real list for the restart, because nobody knows what is on it.
+    private static Lazy<TargetRules> Rules(Func<RestartList?>? restartList = null) =>
+        new(() => new TargetRules(readRestartList: restartList ?? (() => RestartList.Empty)));
 
     private static FolderCleaner Create(
         string target, Action<string>? beforeDeletion = null, TimeSpan minimumAge = default, TimeSpan offset = default) =>
