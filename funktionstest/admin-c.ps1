@@ -22,12 +22,13 @@ Set-ItemProperty $pol ConsentPromptBehaviorAdmin 5; Set-ItemProperty $pol Prompt
 NewFile C:\Windows\MEMORY.DMP 30000000; NewFile C:\Windows\Temp\alt\dienst.log 4000000; AgeTree C:\Windows\MEMORY.DMP 3; AgeTree C:\Windows\Temp\alt 3
 $line='"'+$pwsh+'" -NoProfile -ExecutionPolicy Bypass -Command "& C:\test\answer.ps1 *> C:\test\out\answer.log"'
 $id=[AsSystem]::Run($line); "answering process $id"
-RunUser user4 420
+RunUser user6 240
 "MEMORY.DMP left: $(Test-Path C:\Windows\MEMORY.DMP)"
 "######## standard user, administrator password of another account"
 NewFile C:\Windows\MEMORY.DMP 30000000; AgeTree C:\Windows\MEMORY.DMP 3
 $cred=[pscredential]::new("$env:COMPUTERNAME\gast",$sec); RunUser gast 200; "MEMORY.DMP left: $(Test-Path C:\Windows\MEMORY.DMP)"
 "######## answers"; Get-Content C:\test\out\answer.log
+Get-Process consent,RRCleaner -ErrorAction Ignore | Stop-Process -Force -ErrorAction Ignore; Start-Sleep 2
 "######## SmartScreen"
 Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer','HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -ErrorAction Ignore | Format-List SmartScreenEnabled,EnableSmartScreen,ShellSmartScreenLevel | Out-String
 New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Force | Out-Null; Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' EnableSmartScreen 1 -Type DWord; Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' ShellSmartScreenLevel Warn
