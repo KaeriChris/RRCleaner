@@ -8,6 +8,9 @@ on:
       run-id:
         description: Number of the CI run on main (from its address)
         required: true
+      sha256:
+        description: SHA-256 checksum of the ZIP file that was tested
+        required: true
 
 permissions: {}
 
@@ -27,7 +30,10 @@ jobs:
     steps:
       - name: Check the run
         id: run
+        env:
+          TESTED: ${{ inputs.sha256 }}
         run: |
+          [[ $TESTED =~ ^[0-9a-fA-F]{64}$ ]] || { echo 'This is no SHA-256 checksum.'; exit 1; }
           [[ $RUN_ID =~ ^[0-9]+$ ]] || { echo 'This is no number of a run.'; exit 1; }
           run=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '[.path, .event, .head_branch, .conclusion] | join(" ")')
           echo "$run"
@@ -47,11 +53,14 @@ jobs:
           skip-decompress: true
       - name: Create the draft
         env:
+          TESTED: ${{ inputs.sha256 }}
           COMMIT: ${{ steps.run.outputs.commit }}
         run: |
           version=$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' Directory.Build.props)
           zip="RRCleaner-$version.zip"
           (cd release && sha256sum --check --strict "$zip.sha256")
+          # A repeated run keeps its number but builds a new ZIP file.
+          echo "${TESTED,,}  release/$zip" | sha256sum --check --strict
           hash=$(cut -d ' ' -f 1 "release/$zip.sha256")
           if gh api "repos/$GH_REPO/git/ref/tags/v$version" --silent 2> /dev/null; then
             echo "Version $version is already released."
