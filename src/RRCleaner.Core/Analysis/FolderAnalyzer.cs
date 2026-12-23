@@ -1,4 +1,5 @@
 using RRCleaner.Core.Cleaning;
+using RRCleaner.Core.Updates;
 using RRCleaner.Core.Windows;
 
 namespace RRCleaner.Core.Analysis;
@@ -13,7 +14,15 @@ internal sealed class FolderAnalyzer(FolderTarget target, Lazy<TargetRules> rule
     public IReadOnlyList<AnalysisEntry> Analyze(CancellationToken cancellationToken)
     {
         var entries = new List<AnalysisEntry>();
-        foreach (var place in target.GetPlaces())
+        var places = target.GetPlaces().ToList();
+        if (target.FindObstacle is { } findObstacle
+            && places.Find(place => Path.Exists(place.Path)) is { } first
+            && UpdateWatch.Ask(findObstacle, UpdateWatch.FirstLimit, cancellationToken) is { } obstacle)
+        {
+            return [new SkippedItem(first.Path, obstacle)];
+        }
+
+        foreach (var place in places)
         {
             if (place.OnlyFile is null)
             {
@@ -84,6 +93,7 @@ internal sealed class FolderAnalyzer(FolderTarget target, Lazy<TargetRules> rule
         }
 
         var now = _time.GetUtcNow().ToFileTime();
+        var start = entries.Count;
 
         // The list grows while it is worked through. That avoids recursion, which a deeply nested folder could
         // use to overflow the stack.
@@ -139,6 +149,11 @@ internal sealed class FolderAnalyzer(FolderTarget target, Lazy<TargetRules> rule
         for (var i = folders.Count - 1; i > 0; i--)
         {
             var folder = folders[i];
+            if (target.IsCollection(targetFolder, folder.Path))
+            {
+                continue;
+            }
+
             if (folder.MustStay)
             {
                 folder.Parent!.MustStay = true;
@@ -150,6 +165,18 @@ internal sealed class FolderAnalyzer(FolderTarget target, Lazy<TargetRules> rule
             else
             {
                 entries.Add(new FoundItem(folder.Path, 0, IsDirectory: true, folder.Version));
+            }
+        }
+
+        // C8: if something in an entry stays, all of it does.
+        var staying = entries.Skip(start).OfType<SkippedItem>()
+            .Select(item => target.FindWhole(targetFolder, item.Location)).OfType<string>().ToHashSet();
+        for (var i = start; staying.Count > 0 && i < entries.Count; i++)
+        {
+            if (entries[i] is FoundItem item && target.FindWhole(targetFolder, item.Location) is { } whole
+                && staying.Contains(whole))
+            {
+                entries[i] = new SkippedItem(item.Location, SkipReason.PartOfUpdate);
             }
         }
 

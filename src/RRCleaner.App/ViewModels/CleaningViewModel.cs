@@ -240,7 +240,7 @@ internal sealed record SkippedRow(string Text, string? Example = null)
             if (isDrive[false].FirstOrDefault() is { } first)
             {
                 yield return new SkippedRow(
-                    $"{name}: {Texts.Describe(items.Key, isDrive[false].Count())}", $"z. B. {first.Location}");
+                    $"{name}: {Texts.Describe(id, items.Key, isDrive[false].Count())}", $"z. B. {first.Location}");
             }
         }
     }

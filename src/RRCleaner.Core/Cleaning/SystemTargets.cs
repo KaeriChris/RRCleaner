@@ -8,5 +8,8 @@ public static class SystemTargets
     /// <summary>Reports about crashes of services and of Windows itself.</summary>
     public const string CrashReports = "windows.crashreports";
 
-    public static IReadOnlyList<string> All { get; } = [Temp, CrashReports];
+    /// <summary>Installation files that Windows Update has left behind.</summary>
+    public const string Updates = "windows.updates";
+
+    public static IReadOnlyList<string> All { get; } = [Temp, CrashReports, Updates];
 }

@@ -82,7 +82,8 @@ public class TargetRulesTests
         var targets = FolderTarget.OfSystem(SystemFolders.OfThisComputer());
 
         Assert.Equal(SystemTargets.All, targets.Select(target => target.Id));
-        Assert.All(targets, target => Assert.Equal(TimeSpan.FromHours(24), target.MinimumAge));
+        Assert.All(targets, target =>
+            Assert.Equal(TimeSpan.FromDays(target.Id == SystemTargets.Updates ? 7 : 1), target.MinimumAge));
         Assert.All(targets.SelectMany(target => target.GetPlaces()), place =>
         {
             Assert.Null(_rules.CheckTarget(place));

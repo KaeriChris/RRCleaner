@@ -32,6 +32,38 @@ public static unsafe partial class StandardVariables
         Environment.SetEnvironmentVariable("USERPROFILE", KnownFolder.GetPath(KnownFolder.Profile));
     }
 
+    /// <summary>
+    /// Like <see cref="Restore"/>, but also removes all other variables. For the process with administrator rights:
+    /// parts of Windows that run in it build paths from variables and write there.
+    /// </summary>
+    public static void ReplaceAll()
+    {
+        Restore();
+        var windows = KnownFolder.GetPath(KnownFolder.Windows);
+        var programData = KnownFolder.GetPath(KnownFolder.ProgramData);
+
+        // One text after the other, each with a zero at its end. The last one is empty.
+        var block = string.Join('\0',
+            $"ALLUSERSPROFILE={programData}",
+            $"Path={windows}\\System32",
+            $"ProgramData={programData}",
+            $"SystemDrive={windows[..2]}",
+            $"SystemRoot={windows}",
+            $"USERPROFILE={KnownFolder.GetPath(KnownFolder.Profile)}",
+            $"windir={windows}",
+            "");
+        if (!SetEnvironmentStringsW(block))
+        {
+            throw new Win32Exception();
+        }
+    }
+
+    // A .NET string has one more zero at its end.
+    [LibraryImport("kernel32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetEnvironmentStringsW(string block);
+
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static partial uint GetSystemWindowsDirectoryW(char* buffer, uint size);

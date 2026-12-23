@@ -92,13 +92,24 @@ Für den Papierkorb gilt zusätzlich:
 
 **C3. Keine Benutzerziele.** Mit Adminrechten kann das Profil ein anderes sein, etwa bei fremdem Admin-Passwort oder mit der [Administrator Protection](https://learn.microsoft.com/windows/security/application-security/application-control/administrator-protection/) von Windows 11. Ziele im Benutzerprofil gehören deshalb nur in die Oberfläche. Läuft diese selbst mit Adminrechten, bietet sie weder Reinigung noch Schalter an. Einzige Ausnahme für den Helfer sind die Richtlinienwerte des Benutzers nach E5.
 
-**C4. Keine fremden DLLs.** Der Helfer lädt DLLs nur aus `System32`: `DefaultDllImportSearchPaths(System32)` für eigene Aufrufe und [`/DEPENDENTLOADFLAG:0x800`](https://learn.microsoft.com/cpp/build/reference/dependentloadflag) beim Linken. Sonst sucht Windows [zuerst im Programmordner](https://learn.microsoft.com/windows/win32/dlls/dynamic-link-library-security), und der ist bei einer entpackten ZIP-Datei für jedes Programm des Benutzers beschreibbar.
+**C4. Keine fremden DLLs.** Der Helfer lädt DLLs nur aus `System32`: `DefaultDllImportSearchPaths(System32)` für eigene Aufrufe und [`/DEPENDENTLOADFLAG:0x800`](https://learn.microsoft.com/cpp/build/reference/dependentloadflag) beim Linken. Sonst sucht Windows [zuerst im Programmordner](https://learn.microsoft.com/windows/win32/dlls/dynamic-link-library-security), und der ist bei einer entpackten ZIP-Datei für jedes Programm des Benutzers beschreibbar. Ausnahme: Lädt Windows für die Windows-Update-Schnittstelle selbst DLLs aus `Windows\UUS`, ist das erlaubt, solange nur Administratoren und Windows dort schreiben dürfen. Umgebungsvariablen übernimmt der Helfer nicht, denn sie stammen vom Benutzer, und Teile von Windows bauen daraus Pfade zum Schreiben. Er ersetzt sie beim Start durch Werte, die er bei Windows erfragt.
 
 **C5. Schutz von Windows einschalten.** Beim Start aktiviert der Helfer [RedirectionGuard](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-process-mitigation-redirection-trust-policy) im Modus „Enforce“. Er blockiert Junctions, die ohne Adminrechte angelegt wurden, und ist laut [Inno Setup](https://jrsoftware.org/ishelp/topic_setup_redirectionguard.htm) auf Windows 11 und Windows 10 22H2 verfügbar. Fehlt er, läuft der Helfer weiter, denn B2 und B3 müssen auch allein schützen.
 
 **C6. Kein Nebenweg.** Der Helfer schreibt keine Dateien an Orte, die von außen vorgegeben sind, auch keine Protokolle. Ergebnisse gehen nur an die Oberfläche. Der Kanal dorthin erlaubt keinen Identitätswechsel (Impersonation) mit den Rechten des Helfers.
 
 **C7. Kurze Laufzeit.** Der Helfer startet erst, wenn der Benutzer Systemziele prüfen oder einen Schalter mit Adminrechten ändern will. Die Adminabfrage kommt also vor der Vorschau der Systemziele, und derselbe Helfer löscht danach. Benutzerziele brauchen ihn nicht. Er beendet sich nach dem Löschen oder nachdem alle gemeinsam gewählten Schalter umgestellt sind, bei Abbruch, wenn die Oberfläche endet und nach 15 Minuten ohne Befehl. Danach sind eine neue Abfrage und eine neue Vorschau nötig. Befehle nimmt er nur von der Oberfläche an, die ihn gestartet hat.
+
+**C8. Update-Reste.** Ziel ist nur der Inhalt von `Windows\SoftwareDistribution\Download`. Alles andere in `SoftwareDistribution` bleibt.
+
+- **Dienste:** Der Helfer startet, stoppt und ändert keine Dienste. Dass Windows durch die Abfrage selbst einen Dienst startet, ist erlaubt. Ist der Dienst `wuauserv` deaktiviert oder sein Starttyp nicht lesbar, fragt der Helfer nicht, und das ganze Ziel bleibt stehen.
+- **Sperrgründe:** Das ganze Ziel bleibt stehen, wenn die Suche ein geladenes, noch nicht installiertes Update nennt (`IsInstalled = 0`, `IsDownloaded = True`), ein Neustart für ein Update aussteht, `IsBusy` eine laufende Installation meldet oder sich eines davon nicht sicher feststellen lässt. Als unsicher gilt jeder Fehler, jedes nur teilweise erfolgreiche Suchergebnis und eine Antwort, die nach 60 Sekunden noch fehlt.
+- **Abfrage:** Gefragt wird nur die dokumentierte Windows-Update-Schnittstelle: eine Suche mit `Online = false`, dazu `RebootRequired`, `RebootRequiredBeforeInstallation` und `IsBusy`. Ein laufendes Update erkennt die Suche, denn es bleibt bis zum Ende der Installation gelistet. `IsBusy` = False beweist nichts. Die Suche schließt ausgeblendete und optionale Updates ein. Der Helfer lädt, installiert und ändert darüber nichts und baut keine Verbindung ins Internet auf.
+- **Zeitpunkt:** Geprüft wird beim Analysieren und erneut vor dem Löschen. Während des Löschens wiederholt der Helfer die Abfrage im Hintergrund, spätestens 2 Sekunden nach der letzten Antwort. Bei einem Sperrgrund, einem Fehler oder einer Antwort, die länger als 10 Sekunden dauert, hört er vor dem nächsten Löschen auf.
+- **Mindestalter:** sieben Tage statt 24 Stunden, gemessen wie in B6.
+- **Nur im Ganzen:** Ein Eintrag direkt in `Download` wird mit allem darin angeboten oder bleibt ganz stehen, etwa wenn etwas darin zu jung, umgeleitet oder für den Neustart vorgemerkt ist. In den Sammelordnern `Install` und `SharedFileCache` gilt das für jeden Eintrag darin, die beiden Ordner selbst bleiben.
+
+B1 bis B14 gelten weiter. Restrisiko: Die Suche von Windows kann unvollständig sein. Dann schützt nur das Mindestalter, und ein altes, noch nicht installiertes Update scheitert schlimmstenfalls einmal und wird neu geladen.
 
 **Restrisiko:** Schadsoftware, die schon mit den Rechten des Benutzers läuft, kann die Helfer-Datei im entpackten Ordner austauschen und auf die Bestätigung der Adminabfrage hoffen. Eine portable Version kann das nicht verhindern. Eine Signatur macht den Tausch erkennbar, weil die Abfrage dann einen anderen oder keinen Herausgeber nennt.
 
@@ -230,6 +241,12 @@ Alle Tests laufen in der Windows-CI in einem eigens angelegten Testordner, nie g
 | T42 | Nach dem Leeren liegt eine Datei noch auf der Platte | Zählt nicht als gelöscht | B12, B13 |
 | T43 | Datei oder Ordner im Ziel steht als Quelle oder Ziel in der Liste für den Neustart, auch mit kurzem Namen und neben Einträgen mit leerem Ziel | Bleibt samt Inhalt, der Rest wird gelöscht | B14 |
 | T44 | Eintrag kommt nach der Vorschau dazu; Liste ist nicht lesbar | Eintrag bleibt; ganzes Ziel bleibt | B14 |
+| T45 | Je Sperrgrund aus C8, auch wenn er erst nach der Vorschau eintritt; Fehler, Teilergebnis oder keine Antwort bei der Abfrage | Ganzes Ziel bleibt, Meldung nennt den Grund | C8 |
+| T46 | Update-Reste prüfen und löschen | Kein Dienst wurde vom Helfer gestoppt oder umgestellt, der Starttyp ist unverändert | C8 |
+| T47 | Während des Löschens beginnt eine Installation | Der Helfer hört vor dem nächsten Löschen auf, ebenso bei Fehler oder ausbleibender Antwort. Das Suchergebnis darf nachgestellt sein | C8, B13 |
+| T48 | Ordner in `Download` mit alten Dateien und einer jungen | Der ganze Ordner bleibt | C8 |
+| T49 | Fremde COM-Registrierung für die Windows-Update-Klassen unter `HKCU\Software\Classes`, Helfer erhöht gestartet | Die fremde DLL wird nicht geladen | C4, C8 |
+| T50 | `wuauserv` ist deaktiviert | Keine Abfrage, ganzes Ziel bleibt, der Starttyp ist unverändert | C8 |
 
 Die CI läuft auf Windows Server. Ob ein Schalter wirkt, muss deshalb zusätzlich auf Windows 10 und 11 geprüft werden, möglichst auch auf Home. Bis dahin gilt er als ungeprüft und erscheint nicht im Release.
 

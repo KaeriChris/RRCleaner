@@ -12,6 +12,7 @@ internal sealed class SelectionViewModel : ViewModel
     private bool _isRecycleBinSelected;
     private bool _isWindowsTempSelected = true;
     private bool _areWindowsCrashReportsSelected = true;
+    private bool _areWindowsUpdatesSelected = true;
 
     public SelectionViewModel(IComputer computer, ExclusionsViewModel exclusions)
     {
@@ -72,7 +73,14 @@ internal sealed class SelectionViewModel : ViewModel
         set => Select(ref _areWindowsCrashReportsSelected, value);
     }
 
-    public bool NeedsAdministrator => IsWindowsTempSelected || AreWindowsCrashReportsSelected;
+    /// <summary>Files that Windows Update no longer needs.</summary>
+    public bool AreWindowsUpdatesSelected
+    {
+        get => _areWindowsUpdatesSelected;
+        set => Select(ref _areWindowsUpdatesSelected, value);
+    }
+
+    public bool NeedsAdministrator => IsWindowsTempSelected || AreWindowsCrashReportsSelected || AreWindowsUpdatesSelected;
 
     public string Hint => NeedsAdministrator
         ? "Für die Windows-Dateien fragt Windows nach Adminrechten."
@@ -90,6 +98,7 @@ internal sealed class SelectionViewModel : ViewModel
         new[]
         {
             IsTempSelected, AreCrashReportsSelected, IsRecycleBinSelected, IsWindowsTempSelected, AreWindowsCrashReportsSelected,
+            AreWindowsUpdatesSelected,
         }.Count(isSelected => isSelected)
         + Browsers.Sum(browser => (browser.IsCacheSelected ? 1 : 0) + (browser.SelectedSiteCount > 0 ? 1 : 0));
 

@@ -42,6 +42,37 @@ public sealed class WindowsTests : IDisposable
             "Temporäre Dateien von Windows: 1 Eintrag, noch keine 24 Stunden alt", Assert.Single(preview.Staying).Text);
     });
 
+    [Theory]
+    [InlineData(SkipReason.TooRecent, "1 Eintrag, noch keine sieben Tage alt")]
+    [InlineData(SkipReason.UpdatePending, "bleiben stehen, weil Windows ein Update noch nicht fertig installiert hat")]
+    [InlineData(SkipReason.UpdateNeedsRestart, "bleiben stehen, weil Windows für ein Update noch einen Neustart braucht")]
+    [InlineData(
+        SkipReason.UpdatesDisabled,
+        "bleiben stehen, weil Windows Update abgeschaltet ist und nicht sagen kann, was es noch braucht")]
+    [InlineData(SkipReason.UnknownUpdates, "bleiben stehen, weil unklar ist, was Windows Update noch braucht")]
+    public Task Says_why_leftovers_of_updates_stay(SkipReason reason, string text) => TestApp.RunAsync(async () =>
+    {
+        _computer.Updates = [new SkippedItem(@"C:\Windows\SoftwareDistribution\Download", reason)];
+
+        var preview = await PreviewAsync(Create());
+
+        Assert.Equal($"Reste von Windows-Updates: {text}", preview.Staying[^1].Text);
+    });
+
+    [Fact]
+    public Task Deletes_leftovers_of_updates_with_the_helper() => TestApp.RunAsync(async () =>
+    {
+        const string Update = @"C:\Windows\SoftwareDistribution\Download\Install\old.exe";
+        _computer.Updates = [new FoundItem(Update, 100 << 20, IsDirectory: false, default)];
+        var main = Create();
+        main.Selection.IsWindowsTempSelected = main.Selection.AreWindowsCrashReportsSelected = false;
+        Assert.True(main.Selection.NeedsAdministrator);
+
+        await CleaningTests.CleanAsync(main, await PreviewAsync(main));
+
+        Assert.Equal(Update, Assert.Single(_computer.Cleaned["windows.updates"]).Location);
+    });
+
     [Fact]
     public Task Without_a_target_of_Windows_nobody_is_asked() => TestApp.RunAsync(async () =>
     {

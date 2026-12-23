@@ -1,6 +1,7 @@
 using System.Globalization;
 using RRCleaner.Core.Analysis;
 using RRCleaner.Core.Browsers;
+using RRCleaner.Core.Cleaning;
 
 namespace RRCleaner.App.ViewModels;
 
@@ -16,8 +17,8 @@ internal static class Texts
         $"In deinem Benutzerkonto wurde kein passender Browser gefunden. RRCleaner kennt {SupportedBrowsers}.";
 
     public static string Scope { get; } =
-        "RRCleaner prüft nur deinen Ordner für temporäre Dateien, deinen Papierkorb, Absturzberichte, den Temp-Ordner von "
-        + $"Windows sowie Caches und Cookies von {SupportedBrowsers}. In deinen Dokumenten, Bildern oder Downloads sucht es nicht.";
+        "RRCleaner prüft nur deinen Ordner für temporäre Dateien, deinen Papierkorb, Absturzberichte, den Temp-Ordner und "
+        + $"alte Update-Dateien von Windows sowie Caches und Cookies von {SupportedBrowsers}. In deinen Dokumenten, Bildern oder Downloads sucht es nicht.";
 
     public static string Name(Browser browser) => browser == Browser.OperaGx ? "Opera GX" : browser.ToString();
 
@@ -38,12 +39,13 @@ internal static class Texts
         $"{count.ToString("N0", German)} {(count == 1 ? one : many)}";
 
     /// <summary>Says how many items stay and why.</summary>
-    public static string Describe(SkipReason reason, int count)
+    /// <param name="id">The ID of the analyzer.</param>
+    public static string Describe(string id, SkipReason reason, int count)
     {
         var items = Count(count, "Eintrag", "Einträge");
         return reason switch
         {
-            SkipReason.TooRecent => $"{items}, noch keine 24 Stunden alt",
+            SkipReason.TooRecent => $"{items}, noch keine {(id == SystemTargets.Updates ? "sieben Tage" : "24 Stunden")} alt",
             SkipReason.Redirected => $"{items} mit Verweis auf einen anderen Ordner, dem RRCleaner nicht folgt",
             SkipReason.Protected => $"{items}, grundsätzlich geschützt",
             SkipReason.UnsupportedDrive => $"{items} auf einem Laufwerk, auf dem RRCleaner nichts löscht",
@@ -59,6 +61,12 @@ internal static class Texts
             SkipReason.UnknownFormat => $"{items} in einem unbekannten Format",
             SkipReason.NeededForRestart => $"{items}, von Windows für den nächsten Neustart vorgemerkt",
             SkipReason.UnknownRestart => $"{items}, weil unklar ist, was Windows für den nächsten Neustart braucht",
+            SkipReason.UpdatePending => "bleiben stehen, weil Windows ein Update noch nicht fertig installiert hat",
+            SkipReason.UpdateNeedsRestart => "bleiben stehen, weil Windows für ein Update noch einen Neustart braucht",
+            SkipReason.UpdatesDisabled =>
+                "bleiben stehen, weil Windows Update abgeschaltet ist und nicht sagen kann, was es noch braucht",
+            SkipReason.UnknownUpdates => "bleiben stehen, weil unklar ist, was Windows Update noch braucht",
+            SkipReason.PartOfUpdate => $"{items}, gehört zu einem Update, von dem ein anderer Teil bleibt",
             SkipReason.Unknown => $"{items}, Ergebnis unbekannt",
             _ => $"{items}, nicht lesbar",
         };
