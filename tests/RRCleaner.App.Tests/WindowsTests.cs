@@ -1,5 +1,6 @@
 using RRCleaner.App.ViewModels;
 using RRCleaner.Core.Analysis;
+using RRCleaner.Core.Cleaning;
 using RRCleaner.Core.Exclusions;
 using Xunit;
 
@@ -8,8 +9,6 @@ namespace RRCleaner.App.Tests;
 /// <summary>Targets that need the helper with administrator rights.</summary>
 public sealed class WindowsTests : IDisposable
 {
-    private const string MissingRights = "Alles unter „Windows“, weil Adminrechte fehlen";
-
     private readonly FakeComputer _computer = new();
     private readonly FakeHelper _helper;
 
@@ -71,6 +70,51 @@ public sealed class WindowsTests : IDisposable
         await CleaningTests.CleanAsync(main, await PreviewAsync(main));
 
         Assert.Equal(Update, Assert.Single(_computer.Cleaned["windows.updates"]).Location);
+    });
+
+    /// <summary>The helper can only delete everything that it has found for a target.</summary>
+    [Fact]
+    public Task No_target_of_Windows_offers_single_items() => TestApp.RunAsync(async () =>
+    {
+        _computer.Updates =
+        [
+            new FoundItem(@"C:\Windows\SoftwareDistribution\Download\a.cab", 100 << 20, IsDirectory: false, default),
+            new FoundItem(@"C:\Windows\SoftwareDistribution\Download\b.cab", 50 << 20, IsDirectory: false, default),
+        ];
+        var main = Create();
+
+        var preview = await PreviewAsync(main);
+
+        Assert.Equal(SystemTargets.All, preview.Groups.Select(group => group.CleanerId));
+        Assert.All(preview.Groups, group =>
+        {
+            Assert.All(group.Items, item => Assert.Equal((false, null, ""), (item.CanSelect, item.KeepAlways, item.KeepText)));
+            Assert.StartsWith("Dieser Bereich geht nur im Ganzen.", group.Note, StringComparison.Ordinal);
+        });
+
+        // An exclusion of a single item keeps the whole target.
+        _computer.Saved = [.. preview.Groups.Select(group => Exclusion.ForFile(group.Items[0].Name))];
+        preview = await PreviewAsync(Create());
+        Assert.Equal(SystemTargets.All, preview.Groups.Select(group => group.CleanerId));
+        Assert.All(preview.Groups, group => Assert.Equal(0, group.Count));
+        Assert.False(preview.CanDelete);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Does_not_claim_that_nothing_was_found_without_a_check(bool isAsked) => TestApp.RunAsync(async () =>
+    {
+        _computer.OnHelperStart = () => null;
+        var main = Create();
+        main.Selection.Start.Execute(null);
+        var question = Assert.IsType<AdministratorViewModel>(main.Page);
+        (isAsked ? question.Continue : question.LeaveOut).Execute(null);
+        var preview = Assert.IsType<PreviewViewModel>(main.Page);
+        await ViewModelTests.WaitAsync(preview);
+
+        Assert.Equal("Windows-Dateien nicht geprüft", preview.Title);
+        Assert.False(preview.CanDelete);
     });
 
     [Fact]
@@ -138,7 +182,8 @@ public sealed class WindowsTests : IDisposable
         await ViewModelTests.WaitAsync(preview);
         Assert.Equal(isAsked ? 1 : 0, _computer.HelperStarts);
         _computer.OnHelperStart = () => _helper;
-        preview.Staying.Single(item => item.Text == MissingRights).Retry!.Execute(null);
+        var reason = isAsked ? "weil Adminrechte fehlen" : "weil du es ausgelassen hast";
+        preview.Staying.Single(item => item.Text == $"Alles unter „Windows“, {reason}").Retry!.Execute(null);
         await ViewModelTests.WaitAsync(preview);
         Assert.Equal(3, preview.Groups.Count);
     });
@@ -149,9 +194,18 @@ public sealed class WindowsTests : IDisposable
         _computer.OnHelperStart = () => throw new IOException();
 
         var preview = await PreviewAsync(Create());
+        AssertReported();
 
-        Assert.Equal(
-            "Alles unter „Windows“, weil sich das Hilfsprogramm nicht starten ließ", Assert.Single(preview.Staying).Text);
+        // Checking again without the question keeps the reason.
+        preview.Restart.Execute(null);
+        await ViewModelTests.WaitAsync(preview);
+        Assert.Equal(1, _computer.HelperStarts);
+        AssertReported();
+
+        void AssertReported() => Assert.Equal(
+            "Alles unter „Windows“, weil sich das Hilfsprogramm nicht starten ließ. Hast du die ZIP-Datei ganz entpackt? "
+                + "Vielleicht hat auch dein Virenschutz „RRCleaner.Helper.exe“ blockiert oder entfernt.",
+            Assert.Single(preview.Staying).Text);
     });
 
     [Fact]

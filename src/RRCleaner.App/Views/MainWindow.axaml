@@ -16,8 +16,10 @@
         <Border Background="{StaticResource DarkGreen}" Padding="14,24,14,20">
           <DockPanel>
             <v:Logo DockPanel.Dock="Top" Margin="10,0,0,22" />
-            <TextBlock DockPanel.Dock="Bottom" Margin="12,0" FontSize="13" Foreground="#CFE6DA"
-                       Text="Arbeitet offline, ohne Konto und ohne Werbung." />
+            <StackPanel DockPanel.Dock="Bottom" Margin="12,0" Spacing="8">
+              <TextBlock FontSize="13" Foreground="#CFE6DA" Text="Arbeitet offline, ohne Konto und ohne Werbung." />
+              <TextBlock FontSize="13" Foreground="#CFE6DA" Text="{x:Static vm:Texts.ProgramVersion}" />
+            </StackPanel>
             <StackPanel Spacing="4" IsEnabled="{Binding CanNavigate}">
               <Button Classes="menu" Classes.current="{Binding IsCleaning}" Command="{Binding ShowSelection}"
                       Content="Aufräumen" />
@@ -46,6 +48,7 @@
           <TextBlock Classes="h1" Text="Bitte ohne Adminrechte starten" />
           <TextBlock Text="RRCleaner läuft gerade mit Adminrechten. Zu deiner Sicherheit zeigt es dann nichts an und löscht nichts." />
           <TextBlock Text="Schließe das Fenster und starte RRCleaner mit einem normalen Doppelklick. Falls das nicht hilft: Rechtsklick auf RRCleaner.exe, Eigenschaften, Kompatibilität. Dort darf „Programm als Administrator ausführen“ nicht angehakt sein." />
+          <TextBlock Classes="small" Text="{x:Static vm:Texts.ProgramVersion}" />
         </StackPanel>
       </DockPanel>
     </DataTemplate>

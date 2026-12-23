@@ -37,7 +37,10 @@ jobs:
       - name: Test
         run: dotnet test --solution RRCleaner.slnx --no-build --configuration Release
       - name: Publish
-        run: dotnet publish src/RRCleaner.App --runtime win-x64 --configuration Release --output artifacts/RRCleaner
+        run: |
+          $env:TZ = 'UTC'
+          $date = git log -1 --date=format-local:%Y-%m-%d --format=%cd
+          dotnet publish src/RRCleaner.App --runtime win-x64 --configuration Release --output artifacts/RRCleaner -p:ReleaseDate=$date
       - name: Publish the helper
         run: dotnet publish src/RRCleaner.Helper --runtime win-x64 --configuration Release --output artifacts/RRCleaner
       - name: Check the helper
@@ -49,9 +52,17 @@ jobs:
             Start-Sleep -Seconds 1
             $app.Refresh()
             if ($app.HasExited) { throw "The program ended with code $($app.ExitCode)." }
-            if ($app.MainWindowTitle -eq 'RRCleaner') { $app.Kill(); exit 0 }
+            if ($app.MainWindowTitle -eq 'RRCleaner') { break }
           }
-          throw 'No window appeared.'
+          if ($app.MainWindowTitle -ne 'RRCleaner') { throw 'No window appeared.' }
+          # The age is missing if the date did not make it into the program.
+          Add-Type -AssemblyName UIAutomationClient
+          $window = [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+          $texts = $window.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition).Current.Name
+          $app.Kill()
+          $version = $texts -match '^Version .+, (von heute|\d+ (Tag|Monat|Jahr)e? alt)$'
+          if (-not $version) { throw "No version with its age: $texts" }
+          Write-Host $version
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: RRCleaner-win-x64

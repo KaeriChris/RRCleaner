@@ -31,6 +31,7 @@ public class RenderTests
         var window = new MainWindow { DataContext = main };
         window.Show();
         Draw(window, "selection", "Was soll weg?");
+        Draw(window, "selection", Texts.ProgramVersion);
 
         await ViewModelTests.SelectSitesAsync(main, Browser.Brave, "amazon.de", "bahn.de");
         await main.Browsers.ShowAsync(ViewModelTests.Find(main, Browser.Brave));

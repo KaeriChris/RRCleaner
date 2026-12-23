@@ -7,7 +7,7 @@
       <TextBlock Classes="h1" Text="Windows fragt gleich nach Adminrechten" />
       <TextBlock Classes="lead" Text="Dateien von Windows darf nur ein Administrator ansehen und löschen. Dafür startet ein kleines Hilfsprogramm, das sich danach wieder beendet." />
       <Border Classes="notice" HorizontalAlignment="Left" MaxWidth="640">
-        <TextBlock Text="RRCleaner ist nicht signiert, deshalb kennt Windows den Herausgeber nicht. Das Hilfsprogramm heißt „RRCleaner.Helper.exe“ und liegt im selben Ordner wie RRCleaner." />
+        <TextBlock Text="RRCleaner ist nicht signiert, deshalb kennt Windows den Herausgeber nicht. Nach dem Herunterladen kann Windows vorher zusätzlich davor warnen. Das Hilfsprogramm heißt „RRCleaner.Helper.exe“ und liegt im selben Ordner wie RRCleaner." />
       </Border>
       <WrapPanel>
         <Button Classes="primary" MinHeight="48" FontSize="16" Margin="0,0,10,10" Command="{Binding Continue}" Content="Weiter" />

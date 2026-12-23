@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using RRCleaner.Core.Analysis;
 using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cleaning;
@@ -20,7 +21,25 @@ internal static class Texts
         "RRCleaner prüft nur deinen Ordner für temporäre Dateien, deinen Papierkorb, Absturzberichte, den Temp-Ordner und "
         + $"alte Update-Dateien von Windows sowie Caches und Cookies von {SupportedBrowsers}. In deinen Dokumenten, Bildern oder Downloads sucht es nicht.";
 
+    public static string ProgramVersion { get; } = Version(
+        typeof(Texts).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion,
+        DateOnly.FromDateTime(DateTime.Now));
+
     public static string Name(Browser browser) => browser == Browser.OperaGx ? "Opera GX" : browser.ToString();
+
+    /// <summary>The version of the program and its age, which is the only hint at an outdated version.</summary>
+    /// <param name="version">Such as "1.0+2026-12-23". The date is missing if the program was not built for a release.</param>
+    public static string Version(string version, DateOnly today)
+    {
+        var parts = version.Split('+');
+        var text = $"Version {parts[0]}";
+        return parts.Length == 2
+            && DateOnly.TryParseExact(parts[1], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            // The date is in UTC, so it can be ahead by a day.
+            && date <= today.AddDays(1)
+                ? $"{text}, {Age(date, today)}"
+                : text;
+    }
 
     /// <summary>In the units of the Windows Explorer, where 1 KB is 1024 bytes.</summary>
     public static string Size(long bytes) => bytes switch
@@ -43,6 +62,7 @@ internal static class Texts
     public static string Describe(string id, SkipReason reason, int count)
     {
         var items = Count(count, "Eintrag", "Einträge");
+        var belong = count == 1 ? "gehört" : "gehören";
         return reason switch
         {
             SkipReason.TooRecent => $"{items}, noch keine {(id == SystemTargets.Updates ? "sieben Tage" : "24 Stunden")} alt",
@@ -54,9 +74,9 @@ internal static class Texts
             SkipReason.Changed => $"{items}, seit der Vorschau verändert",
             SkipReason.Missing => $"{items}, schon nicht mehr da",
             SkipReason.InUse => $"{items}, von einem anderen Programm geöffnet",
-            SkipReason.PartOfUsedFolder => $"{items}, gehört zu einem Ordner, in dem etwas benutzt wird oder nicht prüfbar ist",
+            SkipReason.PartOfUsedFolder => $"{items}, {belong} zu einem Ordner, in dem etwas benutzt wird oder nicht prüfbar ist",
             SkipReason.BrowserRunning => $"{items}, weil der Browser läuft",
-            SkipReason.PartOfDatabase => $"{items}, gehört zu einer Datenbank, von der ein anderer Teil bleibt",
+            SkipReason.PartOfDatabase => $"{items}, {belong} zu einer Datenbank, von der ein anderer Teil bleibt",
             SkipReason.NotEmpty => $"{Count(count, "Ordner", "Ordner")}, noch nicht leer",
             SkipReason.Refused => $"{items}, von Windows nicht freigegeben",
             SkipReason.UnknownFormat => $"{items} in einem unbekannten Format",
@@ -67,7 +87,7 @@ internal static class Texts
             SkipReason.UpdatesDisabled =>
                 "bleiben stehen, weil Windows Update abgeschaltet ist und nicht sagen kann, was es noch braucht",
             SkipReason.UnknownUpdates => "bleiben stehen, weil unklar ist, was Windows Update noch braucht",
-            SkipReason.PartOfUpdate => $"{items}, gehört zu einem Update, von dem ein anderer Teil bleibt",
+            SkipReason.PartOfUpdate => $"{items}, {belong} zu einem Update, von dem ein anderer Teil bleibt",
             SkipReason.Unknown => $"{items}, Ergebnis unbekannt",
             _ => $"{items}, nicht lesbar",
         };
@@ -129,6 +149,18 @@ internal static class Texts
         {
             return name;
         }
+    }
+
+    private static string Age(DateOnly date, DateOnly today)
+    {
+        var months = ((today.Year - date.Year) * 12) + today.Month - date.Month - (today.Day < date.Day ? 1 : 0);
+        return months switch
+        {
+            >= 24 => $"{Count(months / 12, "Jahr", "Jahre")} alt",
+            > 0 => $"{Count(months, "Monat", "Monate")} alt",
+            _ when date >= today => "von heute",
+            _ => $"{Count(today.DayNumber - date.DayNumber, "Tag", "Tage")} alt",
+        };
     }
 
     private static string Number(long bytes, int shift, string format, string unit) =>

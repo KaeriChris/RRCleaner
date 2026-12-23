@@ -57,7 +57,7 @@
                   <StackPanel Spacing="8">
                     <TextBlock Classes="strong" Text="{Binding RunningTitle}" />
                     <TextBlock Text="Schließe ihn ganz, um die Cookies zu sehen. Solange er läuft, überspringt RRCleaner ihn." />
-                    <TextBlock Text="Du siehst kein Fenster? Manche Browser laufen im Hintergrund weiter. Suche ihr Symbol unten rechts neben der Uhr, klicke es mit der rechten Maustaste an und wähle „Beenden“. Hilft das nicht, melde dich bei Windows ab und wieder an." />
+                    <TextBlock Text="Du siehst kein Fenster? Manche Browser laufen im Hintergrund weiter. Suche ihr Symbol unten rechts neben der Uhr, klicke es mit der rechten Maustaste an und wähle „Beenden“. Gibt es kein Symbol, warte kurz oder beende den Browser im Task-Manager (Strg + Umschalt + Esc). Hilft das nicht, melde dich bei Windows ab und wieder an." />
                     <Button Command="{Binding Reload}" Content="Erneut prüfen" />
                   </StackPanel>
                 </Border>
