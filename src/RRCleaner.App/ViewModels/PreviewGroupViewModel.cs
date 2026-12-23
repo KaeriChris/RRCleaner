@@ -22,7 +22,8 @@ internal sealed class PreviewGroupViewModel : ViewModel
         IEnumerable<PreviewItemViewModel> items,
         IReadOnlyList<FoundItem> folders,
         IBrush? color,
-        string? note = null)
+        string? note = null,
+        ProfileCookies? cookies = null)
     {
         CleanerId = cleanerId;
         Name = name;
@@ -30,6 +31,7 @@ internal sealed class PreviewGroupViewModel : ViewModel
         Color = color;
         _folders = folders;
         _note = note;
+        Cookies = cookies;
         Items = [.. items];
         foreach (var item in Items)
         {
@@ -42,7 +44,7 @@ internal sealed class PreviewGroupViewModel : ViewModel
     /// <summary>Raised when the totals have changed.</summary>
     public event Action? Changed;
 
-    /// <summary>The cleaner that can delete the items, or null for cookies, which this version only shows.</summary>
+    /// <summary>The cleaner that can delete the items, or null for cookies.</summary>
     public string? CleanerId { get; }
 
     public string Name { get; }
@@ -52,7 +54,10 @@ internal sealed class PreviewGroupViewModel : ViewModel
     /// <summary>The colour in the bar, or null for cookies, whose size is unknown.</summary>
     public IBrush? Color { get; }
 
-    public bool IsCookies => Color is null;
+    /// <summary>All cookies of the profile as the user has seen them, or null for files.</summary>
+    public ProfileCookies? Cookies { get; }
+
+    public bool IsCookies => Cookies is not null;
 
     public IReadOnlyList<PreviewItemViewModel> Items { get; }
 
@@ -88,6 +93,10 @@ internal sealed class PreviewGroupViewModel : ViewModel
     /// <summary>Everything that the user has not taken out.</summary>
     public IReadOnlyList<FoundItem> GetConfirmedItems() =>
         [.. Items.Where(item => item.IsSelected).Select(item => item.Source).OfType<FoundItem>(), .. _folders];
+
+    /// <summary>The names of all sites that the user has not taken out.</summary>
+    public IReadOnlyList<string> GetConfirmedSites() =>
+        [.. Items.Where(item => item.IsSelected).Select(item => item.Site).OfType<string>()];
 
     public static PreviewGroupViewModel ForFiles(
         string name, string consequence, IBrush color, AnalysisResult result, ExclusionsViewModel exclusions)
@@ -132,19 +141,23 @@ internal sealed class PreviewGroupViewModel : ViewModel
     }
 
     public static PreviewGroupViewModel ForCookies(
-        string name, IEnumerable<CookieSite> sites, ExclusionsViewModel exclusions) => new(
+        string name, ProfileCookies cookies, IEnumerable<CookieSite> sites, ExclusionsViewModel exclusions) => new(
             null,
             name,
-            "Nur zur Ansicht. Diese Version löscht noch keine Cookies.",
+            "Du wirst dort meist abgemeldet, bei Anmeldediensten auch auf anderen Websites. Andere gespeicherte Daten der Websites bleiben.",
             sites.Select(site => new PreviewItemViewModel(
                 Texts.Site(site.Name),
                 Texts.Count(site.CookieCount, "Cookie", "Cookies"),
                 0,
                 site.CookieCount,
                 () => exclusions.CoversSite(site.Name),
-                () => exclusions.Keep(Exclusion.ForSite(site.Name)))),
+                () => exclusions.Keep(Exclusion.ForSite(site.Name)))
+            {
+                Site = site.Name,
+            }),
             [],
-            null);
+            null,
+            cookies: cookies);
 
     /// <summary>Checks all items against the exclusions again.</summary>
     public void Refresh()
@@ -216,6 +229,9 @@ internal sealed class PreviewItemViewModel : ViewModel
     public long Count { get; }
 
     public FoundItem? Source { get; }
+
+    /// <summary>The <see cref="CookieSite.Name"/>, or null for a file.</summary>
+    public string? Site { get; init; }
 
     // Created on demand, because there can be very many items.
     public Command? KeepAlways => _keepAlways is null ? null : new Command(_keepAlways);

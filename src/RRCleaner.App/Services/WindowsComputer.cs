@@ -31,6 +31,10 @@ internal sealed class WindowsComputer : IComputer
 
     public IReadOnlyList<ICleaner> GetCleaners() => Cleaners.ForCurrentUser();
 
+    public CookieCleaningResult DeleteCookies(
+        ProfileCookies preview, IReadOnlyCollection<string> sites, IReadOnlyCollection<Exclusion> exclusions) =>
+        CookieCleaner.ForCurrentUser().Clean(preview, sites, exclusions);
+
     public IReadOnlyList<Exclusion> LoadExclusions() => _exclusions.Load();
 
     public void SaveExclusions(IEnumerable<Exclusion> exclusions) => _exclusions.Save(exclusions);

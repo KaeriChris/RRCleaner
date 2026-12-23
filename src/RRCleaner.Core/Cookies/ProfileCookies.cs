@@ -5,7 +5,7 @@ namespace RRCleaner.Core.Cookies;
 
 /// <summary>The cookies of one browser profile, grouped by site.</summary>
 /// <param name="Sites">Sorted by name. Empty if there are no cookies or if <paramref name="Problem"/> is set.</param>
-/// <param name="Version">
+/// <param name="Database">
 /// Lets a later deletion check that the database is still the same. Null if there is no database or if
 /// <paramref name="Problem"/> is set.
 /// </param>
@@ -13,7 +13,7 @@ namespace RRCleaner.Core.Cookies;
 public sealed record ProfileCookies(
     BrowserProfile Profile,
     IReadOnlyList<CookieSite> Sites,
-    ItemVersion? Version = null,
+    FoundItem? Database = null,
     CookieProblem? Problem = null);
 
 /// <summary>All cookies that belong to one site, such as those of "www.amazon.de" and ".amazon.de".</summary>

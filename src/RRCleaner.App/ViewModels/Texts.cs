@@ -56,10 +56,27 @@ internal static class Texts
             SkipReason.PartOfDatabase => $"{items}, gehört zu einer Datenbank, von der ein anderer Teil bleibt",
             SkipReason.NotEmpty => $"{Count(count, "Ordner", "Ordner")}, noch nicht leer",
             SkipReason.Refused => $"{items}, von Windows nicht freigegeben",
+            SkipReason.UnknownFormat => $"{items} in einem unbekannten Format",
             SkipReason.Unknown => $"{items}, Ergebnis unbekannt",
             _ => $"{items}, nicht lesbar",
         };
     }
+
+    /// <summary>Says why the cookies of a profile stay.</summary>
+    public static string DescribeCookies(SkipReason reason) => reason switch
+    {
+        SkipReason.BrowserRunning => "Alle bleiben, weil der Browser läuft. Schließe ihn ganz und versuche es noch einmal.",
+        SkipReason.InUse => "Alle bleiben, weil ein anderes Programm sie benutzt.",
+        SkipReason.Changed => "Alle bleiben, weil sie sich seit der Vorschau verändert haben. Prüfe noch einmal neu.",
+        SkipReason.Missing => "Die Cookies sind schon nicht mehr da.",
+        SkipReason.UnknownFormat => "Alle bleiben, weil RRCleaner die Cookie-Datei dieser Browserversion nicht kennt.",
+        SkipReason.Redirected => "Alle bleiben, weil sie hinter einer Umleitung liegen, der RRCleaner nicht folgt.",
+        SkipReason.ReadOnly => "Alle bleiben, weil die Cookie-Datei schreibgeschützt ist.",
+        SkipReason.Protected => "Alle bleiben, weil sie an einem geschützten Ort liegen.",
+        SkipReason.UnsupportedDrive => "Alle bleiben, weil RRCleaner auf diesem Laufwerk nichts löscht.",
+        SkipReason.Refused => "Alle bleiben, weil Windows sie nicht freigibt.",
+        _ => "Alle bleiben, weil die Cookie-Datei beschädigt ist oder sich nicht bearbeiten lässt.",
+    };
 
     /// <summary>Says why the recycle bin of a drive stays as a whole.</summary>
     /// <param name="drive">Such as "C:\".</param>

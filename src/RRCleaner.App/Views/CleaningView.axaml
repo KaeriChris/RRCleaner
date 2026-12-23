@@ -29,12 +29,13 @@
                 <DataTemplate DataType="vm:DeletedRow">
                   <Border Classes="row">
                     <Grid ColumnDefinitions="Auto,*,Auto">
-                      <Border Width="14" Height="14" CornerRadius="4" Margin="0,0,14,0" Background="{Binding Color}" />
+                      <Border Width="14" Height="14" CornerRadius="4" Margin="0,0,14,0" Background="{Binding Color}"
+                              Classes.cookies="{Binding IsCookies}" />
                       <StackPanel Grid.Column="1">
                         <TextBlock Classes="strong" Text="{Binding Name}" />
                         <TextBlock Classes="small" Text="{Binding Detail}" />
                       </StackPanel>
-                      <TextBlock Grid.Column="2" Classes="strong" FontSize="17" VerticalAlignment="Center" Text="{Binding Size}" />
+                      <TextBlock Grid.Column="2" Classes="strong" FontSize="17" VerticalAlignment="Center" Text="{Binding Amount}" />
                     </Grid>
                   </Border>
                 </DataTemplate>
@@ -46,7 +47,7 @@
             <StackPanel Spacing="10">
               <StackPanel>
                 <TextBlock Classes="h2" Text="Übersprungen" />
-                <TextBlock Classes="small" Text="Im Zweifel bleibt eine Datei stehen. Du musst nichts tun." />
+                <TextBlock Classes="small" Text="Im Zweifel bleibt etwas stehen." />
               </StackPanel>
               <ItemsControl ItemsSource="{Binding Skipped}">
                 <ItemsControl.ItemsPanel>

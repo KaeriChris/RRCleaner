@@ -12,7 +12,7 @@
       <StackPanel Margin="44,32,44,28" Spacing="20">
         <StackPanel Spacing="6">
           <TextBlock Classes="h1" Text="Browserdaten" />
-          <TextBlock Classes="lead" Text="Wähle, was weg soll. RRCleaner liest nur die Namen der Websites und zählt die Cookies. Ihren Inhalt liest es nicht. Löschen kann diese Version nur den Cache, noch keine Cookies." />
+          <TextBlock Classes="lead" Text="Wähle, was weg soll. RRCleaner liest nur die Namen der Websites und zählt die Cookies. Ihren Inhalt liest es nicht." />
         </StackPanel>
 
         <TextBlock IsVisible="{Binding !Selection.HasBrowsers}"

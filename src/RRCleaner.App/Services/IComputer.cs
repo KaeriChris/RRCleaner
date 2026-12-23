@@ -20,6 +20,10 @@ internal interface IComputer
 
     IReadOnlyList<ICleaner> GetCleaners();
 
+    /// <summary>See <see cref="CookieCleaner.Clean"/>. Blocks the calling thread.</summary>
+    CookieCleaningResult DeleteCookies(
+        ProfileCookies preview, IReadOnlyCollection<string> sites, IReadOnlyCollection<Exclusion> exclusions);
+
     /// <exception cref="IOException">The exclusions exist but cannot be read.</exception>
     IReadOnlyList<Exclusion> LoadExclusions();
 

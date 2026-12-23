@@ -51,7 +51,7 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
 
     public Command Delete { get; }
 
-    public bool CanDelete => !IsChecking && TotalCount > 0;
+    public bool CanDelete => !IsChecking && (TotalCount > 0 || TotalCookies > 0);
 
     public IReadOnlyList<PreviewGroupViewModel> Groups { get; private set; } = [];
 
@@ -85,20 +85,24 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
         private set => Set(ref _currentStep, value);
     }
 
-    public string Title => (TotalCount, TotalCookies) switch
-    {
-        ( > 0, _) => $"{SizeText} gefunden",
-        (_, > 0) => $"{Texts.Count(TotalCookies, "Cookie", "Cookies")} gefunden",
-        _ => "Nichts gefunden",
-    };
+    public string Title => $"{TotalText ?? "Nichts"} gefunden";
 
-    /// <summary>Only what can be deleted, so without cookies.</summary>
-    public string Summary => TotalCount > 0 ? SizeText : "Nichts zu löschen";
+    public string Summary => TotalText ?? "Nichts zu löschen";
 
     public IReadOnlyList<Share> Shares =>
         [.. Groups.Where(group => group.Size > 0).Select(group => new Share(group.Size, group.Color!))];
 
     private long TotalSize => Groups.Sum(group => group.Size);
+
+    private string? TotalText => (TotalCount, TotalCookies) switch
+    {
+        ( > 0, > 0) => $"{SizeText} und {CookieText}",
+        ( > 0, _) => SizeText,
+        (_, > 0) => CookieText,
+        _ => null,
+    };
+
+    private string CookieText => Texts.Count(TotalCookies, "Cookie", "Cookies");
 
     private string SizeText
     {
@@ -237,7 +241,7 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
                 var sites = profile.SelectedSites.Select(site => site.Site).ToList();
                 if (sites.Count > 0)
                 {
-                    groups.Add(PreviewGroupViewModel.ForCookies(name, sites, _exclusions));
+                    groups.Add(PreviewGroupViewModel.ForCookies(name, profile.Cookies!, sites, _exclusions));
                 }
                 else if (profile.LostSelection)
                 {

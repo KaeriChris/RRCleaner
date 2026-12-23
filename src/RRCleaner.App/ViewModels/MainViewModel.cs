@@ -108,7 +108,16 @@ internal sealed class MainViewModel : ViewModel
     private void StartCleaning(PreviewViewModel preview)
     {
         var cleaning = new CleaningViewModel(_computer, preview.Groups, preview.Staying);
-        cleaning.Finished += () => Notify(nameof(CanNavigate));
+        cleaning.Finished += () =>
+        {
+            Notify(nameof(CanNavigate));
+
+            // Sites without cookies must not stay selected, or a later run would delete new cookies unasked.
+            foreach (var browser in Selection.Browsers.Where(browser => browser.SelectedSiteCount > 0))
+            {
+                browser.Reload.Execute(null);
+            }
+        };
         cleaning.Closed += () => Page = Selection;
         Page = cleaning;
         cleaning.Start.Execute(null);

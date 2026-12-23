@@ -61,6 +61,9 @@ public enum SkipReason
     /// <summary>Windows refuses the deletion, for example because of missing rights.</summary>
     Refused,
 
+    /// <summary>A database whose structure this version does not know.</summary>
+    UnknownFormat,
+
     /// <summary>Windows did not tell what became of it. It may be deleted.</summary>
     Unknown,
 }
