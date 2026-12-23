@@ -107,6 +107,16 @@ public sealed class CookieCleanerTests : IDisposable
         }
     }
 
+    [Fact]
+    public void Windows_can_keep_temporary_data_in_memory()
+    {
+        Create(Browser.Chrome);
+        using var database = SqliteDatabase.OpenImmutable(GetDatabase(Browser.Chrome));
+
+        Assert.NotEmpty(database.ReadTexts("PRAGMA compile_options"));
+        Assert.True(CookieCleaner.CanKeepTemporaryDataInMemory(database));
+    }
+
     [Theory]
     [InlineData(1)] // The browser already runs.
     [InlineData(2)] // It starts while the database is being locked.

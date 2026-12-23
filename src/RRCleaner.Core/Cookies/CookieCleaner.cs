@@ -151,15 +151,10 @@ public sealed class CookieCleaner
         {
             using var database = SqliteDatabase.OpenForChanges(store.Database);
 
-            // Keeps the database locked until it is closed, also between the steps below and for readers of a WAL file.
-            database.Execute("PRAGMA locking_mode = EXCLUSIVE");
-            database.Execute("PRAGMA foreign_keys = ON");
-            database.Execute("PRAGMA temp_store = MEMORY");
-            var usesWal = database.ReadTexts("PRAGMA journal_mode") is ["wal"];
-            if (!usesWal)
+            var usesWal = Prepare(database);
+            if (usesWal is null)
             {
-                // The default would leave the old content in the journal as long as the database is locked.
-                database.Execute("PRAGMA journal_mode = TRUNCATE");
+                return SkipReason.Unreadable;
             }
 
             // Leaving this method before the COMMIT takes everything back.
@@ -199,7 +194,7 @@ public sealed class CookieCleaner
             }
 
             database.Execute("COMMIT");
-            isClean = RemoveRemnants(database, usesWal);
+            isClean = RemoveRemnants(database, usesWal.Value);
             return null;
         }
         catch (SqliteException error)
@@ -207,6 +202,39 @@ public sealed class CookieCleaner
             return error.IsLocked ? SkipReason.InUse : SkipReason.Unreadable;
         }
     }
+
+    /// <summary>Changes the settings that must be in place before the transaction.</summary>
+    /// <returns>Whether the database uses a WAL file, or null if SQLite did not accept a setting.</returns>
+    private static bool? Prepare(SqliteDatabase database)
+    {
+        // SQLite does not report an error if it keeps the old value, so each one is read again.
+        // The first keeps the database locked until it is closed, also between the steps and for readers of a WAL file.
+        database.Execute("PRAGMA locking_mode = EXCLUSIVE");
+        database.Execute("PRAGMA foreign_keys = ON");
+        database.Execute("PRAGMA temp_store = MEMORY");
+        if (database.ReadTexts("PRAGMA locking_mode") is not ["exclusive"]
+            || database.ReadTexts("PRAGMA foreign_keys") is not ["1"]
+            || database.ReadTexts("PRAGMA temp_store") is not ["2"]
+            || !CanKeepTemporaryDataInMemory(database))
+        {
+            return null;
+        }
+
+        if (database.ReadTexts("PRAGMA journal_mode") is ["wal"])
+        {
+            return true;
+        }
+
+        // The default would leave the old content in the journal as long as the database is locked.
+        return database.ReadTexts("PRAGMA journal_mode = TRUNCATE") is ["truncate"] ? false : null;
+    }
+
+    /// <summary>
+    /// A library built with this option ignores the setting. VACUUM would then write a copy of all cookies into the
+    /// temp folder, which rule D5 forbids.
+    /// </summary>
+    internal static bool CanKeepTemporaryDataInMemory(SqliteDatabase database) =>
+        !database.ReadTexts("PRAGMA compile_options").Contains("TEMP_STORE=0");
 
     /// <summary>Until then, the deleted values can still be read in the files.</summary>
     private static bool RemoveRemnants(SqliteDatabase database, bool usesWal)
