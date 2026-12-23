@@ -12,15 +12,31 @@ internal sealed class UpdateWatch : IDisposable
     private static readonly TimeSpan NextLimit = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
 
-    private readonly CancellationTokenSource _end = new();
-    private readonly Task<SkipReason> _obstacle;
+    // Older answers are worth nothing, whatever keeps the next one away. The computer may even have slept.
+    private static readonly TimeSpan MaximumAge = Interval + NextLimit;
 
+    private readonly CancellationTokenSource _end = new();
+    private readonly TimeProvider _time;
+    private readonly Task<SkipReason> _obstacle;
+    private long _lastAnswer;
+
+    /// <summary>Must be created right after <see cref="Ask"/> has found no obstacle.</summary>
     /// <param name="findObstacle">See <see cref="Cleaning.FolderTarget.FindObstacle"/>.</param>
     /// <param name="nextLimit">Only tests set it.</param>
-    public UpdateWatch(Func<SkipReason?> findObstacle, TimeSpan? nextLimit = null)
+    /// <param name="scheduler">Only tests set it.</param>
+    public UpdateWatch(
+        Func<SkipReason?> findObstacle,
+        TimeProvider time,
+        TimeSpan? nextLimit = null,
+        TaskScheduler? scheduler = null)
     {
+        _time = time;
+        _lastAnswer = time.GetTimestamp();
         var token = _end.Token;
-        _obstacle = Task.Run(async () =>
+        _obstacle = Task.Factory.StartNew(WatchAsync, token, TaskCreationOptions.None, scheduler ?? TaskScheduler.Default)
+            .Unwrap();
+
+        async Task<SkipReason> WatchAsync()
         {
             while (true)
             {
@@ -29,12 +45,21 @@ internal sealed class UpdateWatch : IDisposable
                 {
                     return obstacle;
                 }
+
+                Volatile.Write(ref _lastAnswer, time.GetTimestamp());
             }
-        });
+        }
     }
 
-    /// <summary>Set as soon as something speaks against the deletion. It then stays set.</summary>
-    public SkipReason? Obstacle => _obstacle.IsCompletedSuccessfully ? _obstacle.Result : null;
+    /// <summary>
+    /// Set if something speaks against the deletion. Null only as long as the last clear answer is recent, so a watch
+    /// that fails or never gets to run is an obstacle too.
+    /// </summary>
+    public SkipReason? Obstacle =>
+        _obstacle.IsCompletedSuccessfully ? _obstacle.Result
+        : _obstacle.IsCompleted || _time.GetElapsedTime(Volatile.Read(ref _lastAnswer)) > MaximumAge
+            ? SkipReason.UnknownUpdates
+            : null;
 
     /// <summary>Everything but a clear answer in time counts as an obstacle.</summary>
     /// <exception cref="OperationCanceledException">It was cancelled.</exception>

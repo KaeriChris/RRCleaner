@@ -77,7 +77,8 @@ public class WindowsUpdateTests
     {
         var token = TestContext.Current.CancellationToken;
         var questions = 0;
-        using var watch = new UpdateWatch(() => ++questions < 2 ? null : SkipReason.UpdatePending);
+        using var watch = new UpdateWatch(
+            () => ++questions < 2 ? null : SkipReason.UpdatePending, TimeProvider.System);
         Assert.Null(watch.Obstacle);
         var time = Stopwatch.StartNew();
         while (watch.Obstacle is null && time.Elapsed < TimeSpan.FromSeconds(20))
@@ -101,6 +102,7 @@ public class WindowsUpdateTests
                 never.Wait(token);
                 return null;
             },
+            TimeProvider.System,
             TimeSpan.FromMilliseconds(50));
         var time = Stopwatch.StartNew();
         while (watch.Obstacle is null && time.Elapsed < TimeSpan.FromSeconds(20))

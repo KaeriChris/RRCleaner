@@ -32,6 +32,9 @@ internal sealed class FolderCleaner : ICleaner
     /// <summary>Called with the path right before each deletion, after all checks. Only for tests.</summary>
     internal Action<string>? BeforeDeletion { get; init; }
 
+    /// <summary>Runs the questions during the deletion. Only tests set it.</summary>
+    internal TaskScheduler? WatchScheduler { get; init; }
+
     public CleaningResult Clean(
         IEnumerable<FoundItem> items, IReadOnlyCollection<Exclusion> exclusions, CancellationToken cancellationToken)
     {
@@ -119,7 +122,9 @@ internal sealed class FolderCleaner : ICleaner
                 _wasCancelled = true;
             }
 
-            return _watch = _obstacle is null && !_wasCancelled ? new UpdateWatch(findObstacle) : null;
+            return _watch = _obstacle is null && !_wasCancelled
+                ? new UpdateWatch(findObstacle, cleaner._time, scheduler: cleaner.WatchScheduler)
+                : null;
         }
 
         public void Skip(IEnumerable<FoundItem> items, SkipReason reason)

@@ -109,6 +109,26 @@ public sealed class UpdateLeftoversTests : IDisposable
         Assert.True(File.Exists(_folder.PathOf(@"Download\extracted\deep\b.cab")));
     }
 
+    // T47
+    [Fact]
+    public void Stops_if_the_questions_in_the_background_never_get_to_run()
+    {
+        AddUpdates();
+        var found = Analyze();
+        var time = new JumpingTime();
+        var cleaner = new FolderCleaner(Target(), Rules(), _ => false, time)
+        {
+            WatchScheduler = new IdleScheduler(),
+            BeforeDeletion = _ => time.Jump = TimeSpan.FromSeconds(12),
+        };
+
+        var result = Clean(found, cleaner);
+
+        Assert.Equal((1, 0), (result.DeletedFiles, result.DeletedFolders));
+        Assert.NotEmpty(result.Skipped);
+        Assert.All(result.Skipped, item => Assert.Equal(SkipReason.UnknownUpdates, item.Reason));
+    }
+
     [Fact]
     public void A_cancellation_while_Windows_does_not_answer_ends_the_work()
     {
@@ -254,4 +274,25 @@ public sealed class UpdateLeftoversTests : IDisposable
 
     private CleaningResult Clean(IEnumerable<AnalysisEntry> items, FolderCleaner? cleaner = null) =>
         (cleaner ?? Cleaner()).Clean(items.OfType<FoundItem>(), [], TestContext.Current.CancellationToken);
+
+    /// <summary>Ten days ahead, with a clock for durations that can jump.</summary>
+    private sealed class JumpingTime : TimeProvider
+    {
+        public TimeSpan Jump { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => InTenDays.GetUtcNow();
+
+        public override long GetTimestamp() => base.GetTimestamp() + (long)(Jump.TotalSeconds * TimestampFrequency);
+    }
+
+    private sealed class IdleScheduler : TaskScheduler
+    {
+        protected override IEnumerable<Task> GetScheduledTasks() => [];
+
+        protected override void QueueTask(Task task)
+        {
+        }
+
+        protected override bool TryExecuteTaskInline(Task task, bool taskWasPreviouslyQueued) => false;
+    }
 }
