@@ -1,6 +1,6 @@
 . C:\test\lib.ps1
 $t="$env:LOCALAPPDATA\Temp"
-function Many($name){ foreach($d in 1..200){ [void][IO.Directory]::CreateDirectory("$t\$name\$d"); foreach($f in 1..100){ [IO.File]::WriteAllBytes("$t\$name\$d\$f.txt",[byte[]]::new(2000)) } }; AgeTree "$t\$name" 3 }
+function Many($name){ foreach($d in 1..400){ [void][IO.Directory]::CreateDirectory("$t\$name\$d"); foreach($f in 1..100){ [IO.File]::WriteAllBytes("$t\$name\$d\$f.txt",[byte[]]::new(2000)) } }; AgeTree "$t\$name" 3 }
 function OnlyTemp { foreach($n in 'Absturzberichte','Temporäre Dateien von Windows','Absturzberichte von Windows','Reste von Windows-Updates'){ Check $n $false }; foreach($e in Els){ if((Kind $e) -eq 'CheckBox' -and $e.Current.Name -like 'Cache von*'){ Check $e.Current.Name $false } } }
 function Left($name){ "$name left: $(@(Get-ChildItem "$t\$name" -Recurse -File -ErrorAction Ignore).Count) files" }
 Phase 'cancel' { Many 'viele'; Start-App; OnlyTemp; Preview; Dump 'preview' 40; Press 'Jetzt löschen'; Start-Sleep 1; Shot '30-cleaning'; Dump 'while cleaning' 40; Press 'Abbrechen'; WaitResult; Shot '31-cancelled'; Dump 'cancelled' 60; Left 'viele'; Press 'Fertig' }

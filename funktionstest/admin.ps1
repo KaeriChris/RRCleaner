@@ -18,7 +18,7 @@ RunUser user1 600
 "######## fill Windows folders"
 NewFile C:\Windows\Temp\alt\dienst.log 4000000; NewFile C:\Windows\Temp\jung.log; AgeTree C:\Windows\Temp\alt 3
 NewFile C:\Windows\MEMORY.DMP 30000000; NewFile C:\Windows\Minidump\alt.dmp 300000; NewFile C:\ProgramData\Microsoft\Windows\WER\ReportArchive\test\Report.wer 4000; AgeTree C:\Windows\MEMORY.DMP 3; AgeTree C:\Windows\Minidump\alt.dmp 3; AgeTree C:\ProgramData\Microsoft\Windows\WER\ReportArchive\test 3
-$dl='C:\Windows\SoftwareDistribution\Download'; NewFile $dl\alt-update\paket.cab 25000000; NewFile $dl\junges-update\paket.cab 1000000; AgeTree $dl\alt-update 9; AgeTree $dl\junges-update 3
+$dl='C:\Windows\SoftwareDistribution\Download'; NewFile $dl\alt-update\paket.cab 25000000; NewFile $dl\alt-update-2\zweites.cab 5000000; AgeTree $dl\alt-update-2 9; NewFile $dl\junges-update\paket.cab 1000000; AgeTree $dl\alt-update 9; AgeTree $dl\junges-update 3
 Get-ChildItem $dl -Force | % { "$($_.Name) $($_.LastWriteTime)" }
 $cdb={ @'
 import sqlite3,glob,collections
@@ -31,7 +31,7 @@ for p,q in [(b+r"\Local\Google\Chrome\User Data\*\Network\Cookies","select host_
 "cookies before"; & $cdb
 $before=Snap; "before: $($before.Count) entries"
 RunUser user2 600
-$after=Snap; "######## what is gone"; $before | ? { -not $after.Contains($_) } | Sort-Object | Select-Object -First 400
+$after=Snap; "######## what is gone"; $before | ? { -not $after.Contains($_) } | ? { $_ -notmatch '\\(Cache|Code Cache|GPUCache|cache2)\\' } | Sort-Object | Select-Object -First 500
 "cookies after"; & $cdb; Get-Service wuauserv | Format-List Status,StartType | Out-String
 }else{
 RunUser user3 900
