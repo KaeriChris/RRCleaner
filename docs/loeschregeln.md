@@ -86,7 +86,7 @@ Für den Papierkorb gilt zusätzlich:
 
 ## C. Zusätzliche Regeln für den Helfer
 
-**C1. Nur Kennungen.** Der Helfer nimmt nur feste Zielkennungen wie `windows.temp` mit den Befehlen „analysieren“, „löschen“ und „abbrechen“ an, dazu feste Schalterkennungen mit „an“ oder „aus“. Pfade, Registry-Schlüssel, Werte, Muster und Optionen nimmt er nicht an. Bei einer unbekannten Eingabe beendet er sich, ohne etwas zu ändern.
+**C1. Nur Kennungen.** Der Helfer nimmt nur feste Zielkennungen wie `windows.temp` mit den Befehlen „analysieren“, „löschen“ und „abbrechen“ an, dazu feste Schalterkennungen mit „an“ oder „aus“. Pfade, Registry-Schlüssel, Werte, Muster und Optionen nimmt er nicht an. Bei einer unbekannten Eingabe beendet er sich, ohne etwas zu ändern. Ausnahmen des Benutzers prüft deshalb die Oberfläche. Trifft eine davon etwas in einem Windows-Ziel, schickt sie für dieses Ziel keinen Löschbefehl, und das ganze Ziel bleibt stehen.
 
 **C2. Eigene Prüfung.** Er vertraut der Oberfläche nicht, analysiert selbst und behält die Liste für B5 im eigenen Speicher.
 
