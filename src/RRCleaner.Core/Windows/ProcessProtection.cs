@@ -17,19 +17,8 @@ internal static unsafe partial class ProcessProtection
         return SetProcessMitigationPolicy(RedirectionTrustPolicy, &flags, sizeof(uint));
     }
 
-    public static bool AreUntrustedRedirectionsBlocked()
-    {
-        uint flags = 0;
-        return GetProcessMitigationPolicy(-1, RedirectionTrustPolicy, &flags, sizeof(uint)) && (flags & Enforce) != 0;
-    }
-
     [LibraryImport("kernel32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetProcessMitigationPolicy(int policy, void* value, nint size);
-
-    [LibraryImport("kernel32.dll")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetProcessMitigationPolicy(nint process, int policy, void* value, nint size);
 }

@@ -58,7 +58,7 @@ Ordner-Handles bleiben offen, bis der Inhalt abgearbeitet ist, und werden mit `F
 
 **B6. Mindestalter bei Temp-Ordnern.** Der jüngste Wert aus Erstellungs-, Schreib- und Änderungszeit (`CreationTime`, `LastWriteTime`, `ChangeTime`) muss mindestens 24 Stunden zurückliegen. Die Schreibzeit allein reicht nicht, denn frisch entpackte Dateien behalten oft ihr altes Datum. Zeiten in der Zukunft gelten als zu jung. Für Ordner zählt der Stand vor dem Leeren.
 
-**B7. Benutztes überspringen.** Dateien werden zum Löschen ohne Freigabe geöffnet (`ShareAccess` 0). Schlägt das fehl, ist die Datei in Benutzung und bleibt stehen. Browserdaten werden nur bei beendetem Browser gelöscht.
+**B7. Benutztes überspringen.** Dateien werden zum Löschen ohne Freigabe geöffnet (`ShareAccess` 0). Schlägt das fehl, ist die Datei in Benutzung und bleibt stehen. Browserdaten werden nur bei beendetem Browser gelöscht. In `user.temp` und `windows.temp` bleibt ein Ordner, der direkt im Zielordner liegt, ganz stehen, wenn er selbst oder etwas darin benutzt wird. Sonst verliert ein laufendes Programm Teile, die es erst später lädt. Geprüft wird unmittelbar vor dem Löschen dieses Ordners, und zwar alles darin, auch was ohnehin bleibt oder nach der Vorschau dazukam. Umleitungen werden nicht betreten. Was sich nicht sicher prüfen lässt, gilt als benutzt, auch schreibgeschützte Dateien, denn bei ihnen verrät Windows nicht, ob sie gerade als Programm laufen. Zeigt sich erst beim Löschen, dass etwas benutzt wird, bleibt der Rest des Ordners stehen. Restrisiko: Startet ein Programm erst nach der Prüfung, kann ein Teil schon gelöscht sein.
 
 **B8. Nichts erzwingen.** Verboten sind: Besitz übernehmen, Berechtigungen oder Attribute ändern, `SeBackupPrivilege`, `SeRestorePrivilege` oder `SeTakeOwnershipPrivilege` aktivieren und Prozesse beenden. Schreibgeschützte Dateien bleiben stehen.
 
@@ -193,7 +193,7 @@ Schalter stellen Werbung, Datensammlung und ähnliche Windows-Funktionen ab. Nur
 
 ## F. Pflichttests
 
-Alle Tests laufen in der Windows-CI in einem eigens angelegten Testordner, nie gegen echte Ziele. Registry-Tests nutzen einen eigenen Testschlüssel, Browsertests eigens erzeugte Profile. Testordner und Testschlüssel werden nur über eine interne Schnittstelle eingesetzt, die im fertigen Programm nicht erreichbar ist. Code, der löscht oder Einstellungen ändert, kommt erst in `main`, wenn alle Tests bestehen, die ihn betreffen.
+Die Tests laufen in einem eigens angelegten Testordner, nie gegen echte Ziele. Sie laufen in der Windows-CI, mit diesen Ausnahmen: T27 und T49 werden auf eigenen Windows-Testrechnern ausgeführt und nach Änderungen am betroffenen Code wiederholt. Von T46 prüft die CI nur die Abfrage. T24, T25, T28 bis T35 und T37 bis T39 gehören zu Teilen, die es noch nicht gibt. Registry-Tests nutzen einen eigenen Testschlüssel, Browsertests eigens erzeugte Profile. Testordner und Testschlüssel werden nur über eine interne Schnittstelle eingesetzt, die im fertigen Programm nicht erreichbar ist. Code, der löscht oder Einstellungen ändert, kommt erst in `main`, wenn alle Tests bestehen, die ihn betreffen.
 
 | Nr. | Test | Erwartung | Regel |
 | --- | --- | --- | --- |
@@ -247,6 +247,8 @@ Alle Tests laufen in der Windows-CI in einem eigens angelegten Testordner, nie g
 | T48 | Ordner in `Download` mit alten Dateien und einer jungen | Der ganze Ordner bleibt | C8 |
 | T49 | Fremde COM-Registrierung für die Windows-Update-Klassen unter `HKCU\Software\Classes`, Helfer erhöht gestartet | Die fremde DLL wird nicht geladen | C4, C8 |
 | T50 | `wuauserv` ist deaktiviert | Keine Abfrage, ganzes Ziel bleibt, der Starttyp ist unverändert | C8 |
+| T51 | Unterordner in Temp, darin neben unbenutzten Dateien: ein laufendes Programm, eine geladene DLL (auch schreibgeschützt), eine offene Datei, je einmal alt genug und zu jung; Arbeitsordner eines laufenden Programms; ein Ordner ohne Leserecht | Der ganze Unterordner bleibt, ein zweiter ohne Benutzung wird gelöscht | B7 |
+| T52 | Eine Datei im Unterordner wird erst während des Löschens geöffnet | Der Rest des Ordners bleibt | B7 |
 
 Die CI läuft auf Windows Server. Ob ein Schalter wirkt, muss deshalb zusätzlich auf Windows 10 und 11 geprüft werden, möglichst auch auf Home. Bis dahin gilt er als ungeprüft und erscheint nicht im Release.
 

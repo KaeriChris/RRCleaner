@@ -14,6 +14,12 @@ Ein Reinigungsprogramm für Windows 10 und 11: ohne Werbung, Spyware, Benutzerko
 
 Unterstützt werden Chrome, Edge, Brave, Firefox, Vivaldi, Opera und Opera GX.
 
+## Starten
+
+Entpacke die ZIP-Datei zuerst ganz, zum Beispiel mit Rechtsklick und „Alle extrahieren“, und starte dann `RRCleaner.exe` aus dem entpackten Ordner. Direkt aus der geöffneten ZIP-Datei heraus fehlen dem Programm Teile, und es lässt deine Temp-Dateien stehen.
+
+Starte es ohne Adminrechte. Mit Adminrechten zeigt es nur einen Hinweis. Es läuft immer nur in einem Fenster.
+
 ## Was geplant ist
 
 - Schalter für Tracking und andere Windows-Funktionen, gespeicherte Logins nach Website und eine englische Oberfläche.
@@ -30,14 +36,12 @@ dotnet test --solution RRCleaner.slnx
 dotnet run --project src/RRCleaner.App
 ```
 
-So gestartet fehlt das Hilfsprogramm für die Dateien von Windows. Vollständig ist RRCleaner, wenn beide Programme in einem Ordner liegen:
+So gestartet fehlt das Hilfsprogramm für die Dateien von Windows. Vollständig ist RRCleaner, wenn beide Programme in einem Ordner liegen. Für das Hilfsprogramm brauchst du zusätzlich die [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) mit „Desktopentwicklung mit C++“:
 
 ```
 dotnet publish src/RRCleaner.App --runtime win-x64 --output artifacts/RRCleaner
 dotnet publish src/RRCleaner.Helper --runtime win-x64 --output artifacts/RRCleaner
 ```
-
-Starte das Programm ohne Adminrechte. Mit Adminrechten zeigt es nur einen Hinweis.
 
 ## Löschregeln
 

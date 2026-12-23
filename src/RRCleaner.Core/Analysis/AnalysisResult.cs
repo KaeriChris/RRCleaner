@@ -12,6 +12,4 @@ public sealed record AnalysisResult(
     public IEnumerable<FoundItem> Found => Entries.OfType<FoundItem>();
 
     public IEnumerable<SkippedItem> Skipped => Entries.OfType<SkippedItem>();
-
-    public long TotalSizeInBytes => Found.Sum(item => item.SizeInBytes);
 }

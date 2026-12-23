@@ -18,6 +18,9 @@ namespace RRCleaner.Core.Cleaning;
 /// Set if each entry of the folders only goes as a whole (rule C8). Folders with these names always stay. In them, the
 /// same applies to each of their entries.
 /// </param>
+/// <param name="KeepsUsedFolders">
+/// True if a folder in the target folders stays as a whole as long as something in it is in use (rule B7).
+/// </param>
 internal sealed record FolderTarget(
     string Id,
     Func<IEnumerable<string>> GetFolders,
@@ -25,7 +28,8 @@ internal sealed record FolderTarget(
     Browser? Browser = null,
     IReadOnlyList<string>? Files = null,
     Func<SkipReason?>? FindObstacle = null,
-    IReadOnlyList<string>? Collections = null)
+    IReadOnlyList<string>? Collections = null,
+    bool KeepsUsedFolders = false)
 {
     private static readonly TimeSpan Day = TimeSpan.FromHours(24);
 
@@ -36,7 +40,7 @@ internal sealed record FolderTarget(
         var reports = Path.Join(folders.LocalAppData, @"Microsoft\Windows\WER");
         return
         [
-            new FolderTarget("user.temp", () => [Path.Join(folders.LocalAppData, "Temp")], Day),
+            new FolderTarget("user.temp", () => [Path.Join(folders.LocalAppData, "Temp")], Day, KeepsUsedFolders: true),
             new FolderTarget(
                 "user.crashreports",
                 () =>
@@ -59,7 +63,8 @@ internal sealed record FolderTarget(
         var reports = Path.Join(folders.ProgramData, @"Microsoft\Windows\WER");
         return
         [
-            new FolderTarget(SystemTargets.Temp, () => [Path.Join(folders.Windows, "Temp")], Day),
+            new FolderTarget(
+                SystemTargets.Temp, () => [Path.Join(folders.Windows, "Temp")], Day, KeepsUsedFolders: true),
             new FolderTarget(
                 SystemTargets.CrashReports,
                 () =>

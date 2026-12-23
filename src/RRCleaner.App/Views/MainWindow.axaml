@@ -50,6 +50,19 @@
       </DockPanel>
     </DataTemplate>
 
+    <DataTemplate DataType="vm:AlreadyRunningViewModel">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Background="{StaticResource DarkGreen}" Padding="44,20">
+          <v:Logo />
+        </Border>
+        <StackPanel Margin="44,40" Spacing="14" MaxWidth="640" HorizontalAlignment="Left">
+          <TextBlock Classes="h1" Text="RRCleaner ist schon geöffnet" />
+          <TextBlock Text="Zwei Fenster gleichzeitig könnten deine Ausnahmen durcheinanderbringen. Deshalb arbeitet nur das erste." />
+          <TextBlock Text="Schließe dieses Fenster und mach im anderen weiter. Falls du keines findest, melde dich bei Windows ab und wieder an." />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+
     <DataTemplate DataType="vm:SelectionViewModel"><v:SelectionView /></DataTemplate>
     <DataTemplate DataType="vm:BrowsersViewModel"><v:BrowsersView /></DataTemplate>
     <DataTemplate DataType="vm:AdministratorViewModel"><v:AdministratorView /></DataTemplate>

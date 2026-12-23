@@ -16,7 +16,6 @@ internal static class StoredItem
     public static SkipReason? FindObstacle(string path, CancellationToken cancellationToken)
     {
         var way = new Stack<OpenItem>();
-        var open = new Stack<(OpenItem Folder, Queue<DirectoryEntry> Entries)>();
         try
         {
             way.Push(OpenItem.OpenDrive(path[..3]));
@@ -30,21 +29,8 @@ internal static class StoredItem
                 }
             }
 
-            Check(way.Peek(), names[^1], Directory.Exists(path));
-            while (open.TryPeek(out var current))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (current.Entries.TryDequeue(out var entry))
-                {
-                    Check(current.Folder, entry.Name, entry.IsDirectory);
-                }
-                else
-                {
-                    open.Pop().Folder.Dispose();
-                }
-            }
-
-            return null;
+            var used = Usage.Find(way.Peek(), path, Directory.Exists(path), allowsReadOnly: true, cancellationToken);
+            return used is null or { Reason: SkipReason.InUse } ? used?.Reason : SkipReason.Refused;
         }
         catch (Win32Exception error)
         {
@@ -56,33 +42,9 @@ internal static class StoredItem
         }
         finally
         {
-            foreach (var (folder, _) in open)
-            {
-                folder.Dispose();
-            }
-
             foreach (var folder in way)
             {
                 folder.Dispose();
-            }
-        }
-
-        void Check(OpenItem parent, string name, bool isDirectory)
-        {
-            if (!isDirectory)
-            {
-                parent.CheckUnused(name);
-                return;
-            }
-
-            var folder = parent.OpenFolder(name, forDeletion: true);
-            open.Push((folder, []));
-
-            // Windows deletes a redirection itself and not what is behind it.
-            if (!folder.ReadEntry(out _).IsRedirection)
-            {
-                open.Pop();
-                open.Push((folder, new Queue<DirectoryEntry>(folder.List())));
             }
         }
     }

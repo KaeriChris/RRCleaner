@@ -49,6 +49,9 @@ public enum SkipReason
     /// <summary>Open in another program.</summary>
     InUse,
 
+    /// <summary>In a subfolder of a temp folder in which something is in use or cannot be checked (rule B7).</summary>
+    PartOfUsedFolder,
+
     /// <summary>The browser that owns the item is running.</summary>
     BrowserRunning,
 

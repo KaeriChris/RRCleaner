@@ -91,6 +91,8 @@ public class RenderTests
 
         window.DataContext = new ElevatedViewModel();
         Draw(window, "elevated", "Bitte ohne Adminrechte starten");
+        window.DataContext = new AlreadyRunningViewModel();
+        Draw(window, "already-running", "RRCleaner ist schon geöffnet");
         window.Close();
     });
 

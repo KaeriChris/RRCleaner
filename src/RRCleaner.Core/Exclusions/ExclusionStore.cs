@@ -49,7 +49,9 @@ public sealed class ExclusionStore(UserFolders folders)
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             var newFile = _path + ".new";
             File.WriteAllBytes(newFile, JsonSerializer.SerializeToUtf8Bytes(entries, ExclusionJson.Default.ListEntry));
+#pragma warning disable RS0030 // The program's own file. This way, it is never half written.
             File.Move(newFile, _path, overwrite: true);
+#pragma warning restore RS0030
         }
         catch (UnauthorizedAccessException error)
         {

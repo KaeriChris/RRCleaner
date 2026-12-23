@@ -96,8 +96,9 @@ internal sealed class FolderCleaner : ICleaner
         private Stopwatch? _sinceBrowserCheck;
         private UpdateWatch? _watch;
 
-        // Set as soon as nothing more may be deleted.
+        // Set as soon as nothing more may be deleted, or nothing more in the current folder (PartOfUsedFolder).
         private SkipReason? _obstacle;
+        private bool _isInCheckedFolder;
         private int _files;
         private int _folders;
         private long _bytes;
@@ -165,13 +166,19 @@ internal sealed class FolderCleaner : ICleaner
                 DeleteFiles(open.Peek(), place);
                 while (open.TryPeek(out var current) && !IsStopped())
                 {
+                    if (current.Node == root)
+                    {
+                        LeaveFolder();
+                    }
+
                     if (current.Subfolders.MoveNext())
                     {
                         if (cleaner._target.FindWhole(place.Folder, current.Subfolders.Current.Path) is not null)
                         {
                             DeleteWhole(current, current.Subfolders.Current, place);
                         }
-                        else if (Open(current, current.Subfolders.Current, place) is { } subfolder)
+                        else if ((current.Node != root || EnterFolder(current.Handle, current.Subfolders.Current))
+                            && Open(current, current.Subfolders.Current, place) is { } subfolder)
                         {
                             open.Push(subfolder);
                             DeleteFiles(subfolder, place);
@@ -190,6 +197,51 @@ internal sealed class FolderCleaner : ICleaner
                 {
                     left.Dispose();
                 }
+            }
+        }
+
+        /// <summary>B7: checks everything in a folder of the target before the first file in it goes.</summary>
+        /// <returns>False if the folder has to stay as a whole.</returns>
+        private bool EnterFolder(OpenItem parent, Node folder)
+        {
+            if (!cleaner._target.KeepsUsedFolders || _obstacle is not null)
+            {
+                return true;
+            }
+
+            try
+            {
+                if (Usage.Find(parent, folder.Path, isDirectory: true, allowsReadOnly: false, cancellationToken)
+                    is not { } used)
+                {
+                    _isInCheckedFolder = true;
+                    return true;
+                }
+
+                if (used == new SkippedItem(folder.Path, SkipReason.Missing))
+                {
+                    SkipAll(folder, SkipReason.Missing);
+                    return false;
+                }
+
+                // Named even if the preview has not shown it, because it is the reason for all others.
+                _skipped.Add(used);
+                SkipAll(folder, SkipReason.PartOfUsedFolder, except: used.Location);
+            }
+            catch (OperationCanceledException)
+            {
+                _wasCancelled = true;
+            }
+
+            return false;
+        }
+
+        private void LeaveFolder()
+        {
+            _isInCheckedFolder = false;
+            if (_obstacle == SkipReason.PartOfUsedFolder)
+            {
+                _obstacle = null;
             }
         }
 
@@ -216,13 +268,14 @@ internal sealed class FolderCleaner : ICleaner
                     node = next;
                 }
 
-                if (item.IsDirectory)
+                // In a folder that tells upper and lower case apart, two names can mean the same here.
+                if (item.IsDirectory ? node.Item is not null : !node.Files.TryAdd(names[^1], item))
+                {
+                    Skip(item, SkipReason.Refused);
+                }
+                else if (item.IsDirectory)
                 {
                     node.Item = item;
-                }
-                else
-                {
-                    node.Files[names[^1]] = item;
                 }
             }
 
@@ -258,6 +311,7 @@ internal sealed class FolderCleaner : ICleaner
                 // B6: checked now, because emptying the folder changes its times.
                 if (node.Item is not null)
                 {
+                    NoticeUse(obstacle);
                     obstacle ??= Check(node.Item, entry);
                 }
 
@@ -437,7 +491,7 @@ internal sealed class FolderCleaner : ICleaner
                         if (_obstacle is null && next.Node.Item is { } failed)
                         {
                             Skip(failed, obstacle);
-                            SkipAll(whole, SkipReason.PartOfUpdate, except: failed);
+                            SkipAll(whole, SkipReason.PartOfUpdate, except: failed.Location);
                         }
                         else
                         {
@@ -623,13 +677,13 @@ internal sealed class FolderCleaner : ICleaner
             return _wasCancelled |= cancellationToken.IsCancellationRequested;
         }
 
-        private void SkipAll(Node node, SkipReason reason, FoundItem? except = null)
+        private void SkipAll(Node node, SkipReason reason, string? except = null)
         {
             var nodes = new Stack<Node>([node]);
             while (nodes.TryPop(out var current))
             {
-                Skip(current.Files.Values, reason);
-                if (current.Item is not null && current.Item != except)
+                Skip(current.Files.Values.Where(item => !IsExcepted(item)), reason);
+                if (current.Item is not null && !IsExcepted(current.Item))
                 {
                     Skip(current.Item, reason);
                 }
@@ -639,9 +693,24 @@ internal sealed class FolderCleaner : ICleaner
                     nodes.Push(folder);
                 }
             }
+
+            bool IsExcepted(FoundItem item) => string.Equals(item.Location, except, StringComparison.OrdinalIgnoreCase);
         }
 
-        private void Skip(FoundItem item, SkipReason reason) => _skipped.Add(new SkippedItem(item.Location, reason));
+        private void Skip(FoundItem item, SkipReason reason)
+        {
+            _skipped.Add(new SkippedItem(item.Location, reason));
+            NoticeUse(reason);
+        }
+
+        // B7: someone has begun to use the folder after the check. For a DLL that is loaded, Windows refuses the deletion.
+        private void NoticeUse(SkipReason? reason)
+        {
+            if (_isInCheckedFolder && reason is (SkipReason.InUse or SkipReason.Refused))
+            {
+                _obstacle ??= SkipReason.PartOfUsedFolder;
+            }
+        }
 
         private static string GetDatabaseName(string file)
         {

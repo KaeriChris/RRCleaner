@@ -117,6 +117,7 @@ public sealed class CookieCleanerTests : IDisposable
         Assert.True(CookieCleaner.CanKeepTemporaryDataInMemory(database));
     }
 
+    // T20
     [Theory]
     [InlineData(1)] // The browser already runs.
     [InlineData(2)] // It starts while the database is being locked.
@@ -134,6 +135,7 @@ public sealed class CookieCleanerTests : IDisposable
         }
     }
 
+    // T20
     [Theory]
     [MemberData(nameof(BothFormats))]
     public void Nothing_changes_if_the_database_is_locked(Browser browser)
@@ -149,6 +151,7 @@ public sealed class CookieCleanerTests : IDisposable
         other.Execute("ROLLBACK");
     }
 
+    // T21
     [Theory]
     [InlineData(Browser.Chrome, "UPDATE meta SET value = '25'")]
     [InlineData(Browser.Chrome, "UPDATE meta SET value = '23'")]
@@ -168,6 +171,7 @@ public sealed class CookieCleanerTests : IDisposable
         AssertUnchanged(browser, SkipReason.UnknownFormat, () => CreateCleaner().Clean(preview, ["amazon.de"], []));
     }
 
+    // T21
     [Theory]
     [MemberData(nameof(BothFormats))]
     public void Nothing_changes_in_a_damaged_database(Browser browser)
@@ -208,6 +212,7 @@ public sealed class CookieCleanerTests : IDisposable
             Browser.Chrome, SkipReason.Changed, () => CreateCleaner().Clean(preview, ["amazon.de"], []));
     }
 
+    // T22
     [Theory]
     [MemberData(nameof(BothFormats))]
     public void All_cookies_survive_an_error_before_the_end(Browser browser)
