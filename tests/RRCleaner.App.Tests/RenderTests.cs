@@ -57,6 +57,8 @@ public class RenderTests
         computer.OnHelperStart = () => helper;
         main.ShowSelection.Execute(null);
         main.Selection.IsWindowsTempSelected = main.Selection.AreWindowsCrashReportsSelected = true;
+        main.Selection.AreWindowsUpdatesSelected = true;
+        computer.Updates = [new SkippedItem(@"C:\Windows\SoftwareDistribution\Download", SkipReason.UpdatePending)];
         main.Selection.Start.Execute(null);
         Draw(window, "administrator", "Windows fragt gleich nach Adminrechten");
         ((AdministratorViewModel)main.Page).Continue.Execute(null);

@@ -79,6 +79,14 @@
               </StackPanel>
             </CheckBox>
           </Border>
+          <Border Classes="row">
+            <CheckBox IsChecked="{Binding AreWindowsUpdatesSelected}" AutomationProperties.Name="Reste von Windows-Updates">
+              <StackPanel>
+                <TextBlock Classes="strong" Text="Reste von Windows-Updates" />
+                <TextBlock Classes="small" Text="Heruntergeladene Update-Dateien, älter als sieben Tage. Wartet noch ein Update, bleibt alles stehen." />
+              </StackPanel>
+            </CheckBox>
+          </Border>
         </StackPanel>
 
         <StackPanel Spacing="6">

@@ -17,6 +17,9 @@ function Read-Exactly($pipe, [int] $count) {
     , $buffer
 }
 
+# Of the services that belong to Windows Update
+function Get-StartTypes { Get-Service wuauserv, UsoSvc, BITS, TrustedInstaller | ForEach-Object { "$($_.Name) $($_.StartType)" } }
+
 # Plays the part of the interface and returns the names of all DLLs that the helper has loaded.
 function Test-Helper([string] $path, [hashtable] $environment = @{}) {
     $pipe = [IO.Pipes.NamedPipeServerStream]::new("RRCleaner.Helper.$PID", 'InOut', 1, 'Byte', 'Asynchronous')
@@ -26,7 +29,9 @@ function Test-Helper([string] $path, [hashtable] $environment = @{}) {
         $folders = @{
             'windows.temp' = "$env:SystemRoot\Temp\"
             'windows.crashreports' = "$env:SystemRoot\", "$env:ProgramData\Microsoft\Windows\WER\"
+            'windows.updates' = "$env:SystemRoot\SoftwareDistribution\Download\"
         }
+        $startTypes = Get-StartTypes
         foreach ($target in $folders.Keys) {
             $line = [Text.Encoding]::ASCII.GetBytes("analyze $target`n")
             $pipe.Write($line, 0, $line.Length)
@@ -37,12 +42,19 @@ function Test-Helper([string] $path, [hashtable] $environment = @{}) {
                 $kind = (Read-Exactly $pipe 1)[0]
                 $length = [BitConverter]::ToInt32((Read-Exactly $pipe 4), 0)
                 $location = [Text.Encoding]::Unicode.GetString((Read-Exactly $pipe (2 * $length)))
-                [void] (Read-Exactly $pipe $(if ($kind -eq 2) { 4 } else { 32 }))
+                $details = Read-Exactly $pipe $(if ($kind -eq 2) { 4 } else { 32 })
+                if ($target -eq 'windows.updates' -and $kind -eq 2 -and $i -lt 3) {
+                    Write-Host "Stays for reason $([BitConverter]::ToInt32($details, 0)): $location"
+                }
+
                 if (-not ($folders[$target] | Where-Object { "$location\".StartsWith($_, 'OrdinalIgnoreCase') })) {
                     throw "Not in ${target}: $location"
                 }
             }
         }
+        # Rule C8
+        if (Compare-Object $startTypes (Get-StartTypes)) { throw 'The start type of a service has changed.' }
+
         # Rule C5
         $flags = 0
         $redirectionTrust = 16
@@ -55,8 +67,12 @@ function Test-Helper([string] $path, [hashtable] $environment = @{}) {
         }
 
         $modules = Get-Process -Id $helper.Id -Module | Where-Object FileName -ne $path
-        $foreign = $modules | Where-Object { (Split-Path $_.FileName) -ne $system }
-        if ($foreign) { throw "Not from System32: $($foreign.FileName)" }
+        # Rule C4. Windows itself loads parts of Windows Update from its folder UUS.
+        $foreign = $modules | Where-Object {
+            (Split-Path $_.FileName) -ne $system -and -not $_.FileName.StartsWith("$env:SystemRoot\UUS\", 'OrdinalIgnoreCase')
+        }
+        if ($foreign) { throw "Not from Windows: $($foreign.FileName)" }
+        if ($modules.ModuleName -notcontains 'wuapi.dll') { throw 'The helper has not asked Windows Update.' }
     }
     finally { $pipe.Dispose() }
     if (-not $helper.WaitForExit(10000)) { throw 'The helper does not end with the interface.' }
@@ -91,12 +107,14 @@ $environment = @{
     DOTNET_EnableDiagnostics = '1'
     DOTNET_DiagnosticPorts = 'RRCleaner.Check,connect,suspend'
 }
-foreach ($name in 'SystemRoot', 'windir', 'SystemDrive', 'ProgramData', 'ALLUSERSPROFILE', 'PUBLIC', 'USERPROFILE', 'TEMP', 'TMP') {
+foreach ($name in 'SystemRoot', 'windir', 'SystemDrive', 'ProgramData', 'ALLUSERSPROFILE', 'PUBLIC', 'USERPROFILE', 'TEMP', 'TMP',
+    'APPDATA', 'LOCALAPPDATA', 'ProgramFiles', 'CommonProgramFiles', 'Path') {
     $environment[$name] = $elsewhere
 }
 Copy-Item "$system\version.dll" "$copy\foreign.dll"
 [void] (Test-Helper (Join-Path $copy 'RRCleaner.Helper.exe') $environment)
-if (Compare-Object $before (Get-ChildItem $elsewhere -Recurse -Name)) { throw 'The helper has written a file.' }
+$new = Get-ChildItem $elsewhere -Recurse -Name | Where-Object { $_ -notin $before }
+if ($new) { throw "The helper has written: $new" }
 Write-Host 'Works the same with other environment variables.'
 
 $withParameter = Start-Process $program 'windows.temp' -PassThru

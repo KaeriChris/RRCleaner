@@ -7,7 +7,7 @@ Ein Reinigungsprogramm für Windows 10 und 11: ohne Werbung, Spyware, Benutzerko
 ## Was es kann
 
 - **Aufräumen:** löscht Temp-Dateien, Absturzberichte, Browser-Caches und auf Wunsch den Inhalt des Papierkorbs.
-- **Windows:** löscht auch Temp-Dateien und Absturzberichte von Windows. Dafür fragt Windows nach Adminrechten. Sie gehen nur an ein kleines Hilfsprogramm, das sich danach beendet. Lehnst du ab, bleibt nur dieser Teil stehen.
+- **Windows:** löscht auch Temp-Dateien, Absturzberichte und alte Update-Dateien von Windows. Dafür fragt Windows nach Adminrechten. Sie gehen nur an ein kleines Hilfsprogramm, das sich danach beendet. Lehnst du ab, bleibt nur dieser Teil stehen.
 - **Browserdaten:** zeigt, welche Websites Cookies gespeichert haben, und löscht die Cookies der angehakten. Alle anderen bleiben.
 - **Vorschau:** Gelöscht wird nur, was du vorher gesehen und bestätigt hast. Danach steht dort, was stehen blieb und warum.
 - **Ausnahmen:** Ordner, Dateien und Websites, die immer bleiben sollen.
@@ -16,8 +16,7 @@ Unterstützt werden Chrome, Edge, Brave, Firefox, Vivaldi, Opera und Opera GX.
 
 ## Was geplant ist
 
-- **Version 1.0:** Reste von Windows-Updates.
-- **Danach:** Schalter für Tracking und andere Windows-Funktionen, gespeicherte Logins nach Website und eine englische Oberfläche.
+- Schalter für Tracking und andere Windows-Funktionen, gespeicherte Logins nach Website und eine englische Oberfläche.
 
 Nicht geplant sind RAM-Bereinigung, breite Registry-Reinigung, Treiber-Updates, Cloud-Funktionen und ein Zeitplan. Eine Updatefunktion gibt es auch nicht: Neue Versionen erscheinen als Release in diesem Repo.
 

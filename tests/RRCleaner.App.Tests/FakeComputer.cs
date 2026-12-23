@@ -44,6 +44,9 @@ internal sealed class FakeComputer : IComputer
         new FakeAnalyzer("browser.firefox.cache", _ => [File(@"C:\firefox\cache2\entries\A1", 100 << 20)]),
     ];
 
+    /// <summary>What the helper finds in the folder for updates.</summary>
+    public IReadOnlyList<AnalysisEntry> Updates { get; set; } = [];
+
     /// <summary>What the cleaners were asked to delete, by their ID.</summary>
     public Dictionary<string, IReadOnlyList<FoundItem>> Cleaned { get; } = [];
 
@@ -152,6 +155,7 @@ internal sealed class FakeHelper(FakeComputer computer) : ISystemHelper
         ]),
         new FakeAnalyzer("windows.crashreports", _ =>
             [new FoundItem(@"C:\Windows\MEMORY.DMP", 1290L << 20, IsDirectory: false, default)]),
+        new FakeAnalyzer("windows.updates", _ => computer.Updates),
     ];
 
     public IReadOnlyList<ICleaner> Cleaners => [.. Analyzers.Select(analyzer => new FakeCleaner(computer, analyzer.Id))];

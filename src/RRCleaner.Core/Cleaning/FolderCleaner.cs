@@ -3,6 +3,7 @@ using System.Diagnostics;
 using RRCleaner.Core.Analysis;
 using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Exclusions;
+using RRCleaner.Core.Updates;
 using RRCleaner.Core.Windows;
 
 namespace RRCleaner.Core.Cleaning;
@@ -36,6 +37,7 @@ internal sealed class FolderCleaner : ICleaner
     {
         var run = new Run(this, exclusions, cancellationToken);
         var remaining = items.ToList();
+        using var watch = remaining.Count > 0 ? run.StartWatch() : null;
         foreach (var place in _target.GetPlaces())
         {
             // A5: the folder itself is no item. A1: items elsewhere are never touched.
@@ -89,13 +91,36 @@ internal sealed class FolderCleaner : ICleaner
         private readonly List<SkippedItem> _skipped = [];
         private RestartList _restartList = RestartList.Empty;
         private Stopwatch? _sinceBrowserCheck;
-        private bool _isBrowserRunning;
+        private UpdateWatch? _watch;
+
+        // Set as soon as nothing more may be deleted.
+        private SkipReason? _obstacle;
         private int _files;
         private int _folders;
         private long _bytes;
         private bool _wasCancelled;
 
         public CleaningResult GetResult() => new(_files, _folders, _bytes, _skipped, _wasCancelled);
+
+        /// <summary>C8: asks before the deletion and then goes on asking until the result is disposed.</summary>
+        public UpdateWatch? StartWatch()
+        {
+            if (cleaner._target.FindObstacle is not { } findObstacle)
+            {
+                return null;
+            }
+
+            try
+            {
+                _obstacle = UpdateWatch.Ask(findObstacle, UpdateWatch.FirstLimit, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                _wasCancelled = true;
+            }
+
+            return _watch = _obstacle is null && !_wasCancelled ? new UpdateWatch(findObstacle) : null;
+        }
 
         public void Skip(IEnumerable<FoundItem> items, SkipReason reason)
         {
@@ -112,16 +137,16 @@ internal sealed class FolderCleaner : ICleaner
                 return;
             }
 
-            if (_isBrowserRunning)
+            if (_obstacle is { } obstacle)
             {
-                Skip(items, SkipReason.BrowserRunning);
+                Skip(items, obstacle);
                 return;
             }
 
-            using var opened = TargetFolder.Open(place, _rules, out var obstacle);
+            using var opened = TargetFolder.Open(place, _rules, out var closed);
             if (opened is null)
             {
-                Skip(items, obstacle!.Reason);
+                Skip(items, closed!.Reason);
                 return;
             }
 
@@ -137,7 +162,11 @@ internal sealed class FolderCleaner : ICleaner
                 {
                     if (current.Subfolders.MoveNext())
                     {
-                        if (Open(current, current.Subfolders.Current, place) is { } subfolder)
+                        if (cleaner._target.FindWhole(place.Folder, current.Subfolders.Current.Path) is not null)
+                        {
+                            DeleteWhole(current, current.Subfolders.Current, place);
+                        }
+                        else if (Open(current, current.Subfolders.Current, place) is { } subfolder)
                         {
                             open.Push(subfolder);
                             DeleteFiles(subfolder, place);
@@ -268,9 +297,9 @@ internal sealed class FolderCleaner : ICleaner
                     return;
                 }
 
-                if (_isBrowserRunning)
+                if (_obstacle is { } obstacle)
                 {
-                    Skip(group.Select(file => file.Value), SkipReason.BrowserRunning);
+                    Skip(group.Select(file => file.Value), obstacle);
                     continue;
                 }
 
@@ -279,7 +308,11 @@ internal sealed class FolderCleaner : ICleaner
                     .All(name => selected.ContainsKey(name) || !existing.Contains(name));
                 if (isComplete)
                 {
-                    DeleteTogether(folder, selected, place);
+                    // The database itself comes first. Without it, the others are harmless.
+                    DeleteTogether(
+                        [.. selected.OrderBy(file => file.Key.Length).Select(file => (folder.Handle, file.Key, file.Value))],
+                        place,
+                        SkipReason.PartOfDatabase);
                 }
                 else
                 {
@@ -288,7 +321,10 @@ internal sealed class FolderCleaner : ICleaner
             }
         }
 
-        private void DeleteTogether(OpenFolder folder, Dictionary<string, FoundItem> files, TargetPlace place)
+        /// <param name="reasonForOthers">Why the other files stay if one has to.</param>
+        /// <returns>False if all files stay.</returns>
+        private bool DeleteTogether(
+            List<(OpenItem Folder, string Name, FoundItem Item)> files, TargetPlace place, SkipReason reasonForOthers)
         {
             var open = new List<(OpenItem Handle, FoundItem Item, int LinkCount)>();
             var marked = 0;
@@ -296,19 +332,30 @@ internal sealed class FolderCleaner : ICleaner
             var reason = SkipReason.Refused;
             try
             {
-                // The database itself comes first. Without it, the others are harmless.
-                foreach (var (name, item) in files.OrderBy(file => file.Key.Length))
+                foreach (var (folder, name, item) in files)
                 {
                     failed = item;
-                    var handle = folder.Handle.OpenFile(name);
+                    var handle = folder.OpenFile(name);
                     open.Add((handle, item, 0));
                     var entry = handle.ReadEntry(out var linkCount);
                     open[^1] = (handle, item, linkCount);
                     if (Check(item, entry) is { } obstacle)
                     {
                         reason = obstacle;
-                        return;
+                        return false;
                     }
+                }
+
+                // Opening may have taken a while.
+                if (IsStopped() || _obstacle is not null)
+                {
+                    failed = null;
+                    if (!_wasCancelled)
+                    {
+                        Skip(open.Select(file => file.Item), _obstacle!.Value);
+                    }
+
+                    return false;
                 }
 
                 foreach (var (handle, item, _) in open)
@@ -317,7 +364,7 @@ internal sealed class FolderCleaner : ICleaner
                     if (CheckPlace(handle, place, isFolder: false) is { } misplaced)
                     {
                         reason = misplaced;
-                        return;
+                        return false;
                     }
 
                     cleaner.BeforeDeletion?.Invoke(item.Location);
@@ -328,10 +375,12 @@ internal sealed class FolderCleaner : ICleaner
                 failed = null;
                 _files += open.Count;
                 _bytes += open.Where(file => file.LinkCount == 1).Sum(file => file.Item.SizeInBytes);
+                return true;
             }
             catch (Win32Exception error)
             {
                 reason = WindowsErrors.ToReason(error);
+                return false;
             }
             finally
             {
@@ -350,12 +399,128 @@ internal sealed class FolderCleaner : ICleaner
                     }
 
                     Skip(failed, reason);
-                    Skip(files.Values.Where(item => item != failed), SkipReason.PartOfDatabase);
+                    Skip(files.Select(file => file.Item).Where(item => item != failed), reasonForOthers);
                 }
 
                 foreach (var (handle, _, _) in open)
                 {
                     handle.Dispose();
+                }
+            }
+        }
+
+        /// <summary>
+        /// C8: deletes the folder with everything in it, or nothing of it. For that, all of it is open at the same time
+        /// before the first file goes.
+        /// </summary>
+        private void DeleteWhole(OpenFolder parent, Node whole, TargetPlace place)
+        {
+            var folders = new List<(OpenItem Handle, Node Node)>();
+            var waiting = new Stack<(OpenItem Parent, Node Node)>([(parent.Handle, whole)]);
+            try
+            {
+                while (waiting.TryPop(out var next))
+                {
+                    if (IsStopped())
+                    {
+                        return;
+                    }
+
+                    if ((_obstacle ?? Open(next.Parent, next.Node)) is { } obstacle)
+                    {
+                        // The one that is to blame gets the reason. If it is no item itself, everything gets it.
+                        if (_obstacle is null && next.Node.Item is { } failed)
+                        {
+                            Skip(failed, obstacle);
+                            SkipAll(whole, SkipReason.PartOfUpdate, except: failed);
+                        }
+                        else
+                        {
+                            SkipAll(whole, obstacle);
+                        }
+
+                        return;
+                    }
+                }
+
+                var files = folders.SelectMany(folder =>
+                    folder.Node.Files.Select(file => (folder.Handle, file.Key, file.Value))).ToList();
+                if (!DeleteTogether(files, place, SkipReason.PartOfUpdate))
+                {
+                    if (!_wasCancelled)
+                    {
+                        Skip(folders.Select(folder => folder.Node.Item!), _obstacle ?? SkipReason.PartOfUpdate);
+                    }
+
+                    return;
+                }
+
+                // Backwards, so that each folder comes after its subfolders.
+                for (var i = folders.Count - 1; i >= 0; i--)
+                {
+                    var (handle, node) = folders[i];
+                    try
+                    {
+                        cleaner.BeforeDeletion?.Invoke(node.Path);
+                        handle.SetDeleted(true);
+                        _folders++;
+                    }
+                    catch (Win32Exception error)
+                    {
+                        Skip(node.Item!, WindowsErrors.ToReason(error));
+                    }
+
+                    // Only now it is really gone, and the folder above is empty.
+                    handle.Dispose();
+                }
+            }
+            finally
+            {
+                foreach (var (handle, _) in folders)
+                {
+                    handle.Dispose();
+                }
+            }
+
+            // Returns why the folder has to stay, and everything else with it.
+            SkipReason? Open(OpenItem parent, Node node)
+            {
+                if (node.Item is null)
+                {
+                    return SkipReason.Changed;
+                }
+
+                try
+                {
+                    var handle = parent.OpenFolder(node.Name, forDeletion: true);
+                    folders.Add((handle, node));
+                    var obstacle = Check(node.Item, handle.ReadEntry(out _)) ?? CheckPlace(handle, place, isFolder: true);
+                    if (obstacle is not null)
+                    {
+                        return obstacle;
+                    }
+
+                    // Something in it may be new, or the preview has left it out.
+                    if (!handle.List().All(entry =>
+                        entry.IsDirectory ? node.Folders.ContainsKey(entry.Name) : node.Files.ContainsKey(entry.Name)))
+                    {
+                        return SkipReason.Changed;
+                    }
+
+                    foreach (var folder in node.Folders.Values)
+                    {
+                        waiting.Push((handle, folder));
+                    }
+
+                    return null;
+                }
+                catch (Win32Exception error)
+                {
+                    return WindowsErrors.ToReason(error);
+                }
+                catch (IOException)
+                {
+                    return SkipReason.Unreadable;
                 }
             }
         }
@@ -375,9 +540,9 @@ internal sealed class FolderCleaner : ICleaner
 
             try
             {
-                if (_isBrowserRunning)
+                if (_obstacle is { } late)
                 {
-                    Skip(item, SkipReason.BrowserRunning);
+                    Skip(item, late);
                     return;
                 }
 
@@ -402,6 +567,13 @@ internal sealed class FolderCleaner : ICleaner
             if (exclusions.Any(exclusion => exclusion.CoversPath(item.Location)))
             {
                 return SkipReason.Excluded;
+            }
+
+            // C8
+            if (cleaner._target.Collections is not null
+                && cleaner._target.GetFolders().Any(folder => cleaner._target.IsCollection(folder, item.Location)))
+            {
+                return SkipReason.Protected;
             }
 
             // B14
@@ -435,23 +607,24 @@ internal sealed class FolderCleaner : ICleaner
         {
             // B7: the browser could be started at any time.
             if (cleaner._target.Browser is { } browser
-                && !_isBrowserRunning
+                && _obstacle is null
                 && !(_sinceBrowserCheck?.Elapsed < BrowserCheckInterval))
             {
-                _isBrowserRunning = cleaner._isRunning(browser);
+                _obstacle = cleaner._isRunning(browser) ? SkipReason.BrowserRunning : null;
                 _sinceBrowserCheck = Stopwatch.StartNew();
             }
 
+            _obstacle ??= _watch?.Obstacle;
             return _wasCancelled |= cancellationToken.IsCancellationRequested;
         }
 
-        private void SkipAll(Node node, SkipReason reason)
+        private void SkipAll(Node node, SkipReason reason, FoundItem? except = null)
         {
             var nodes = new Stack<Node>([node]);
             while (nodes.TryPop(out var current))
             {
                 Skip(current.Files.Values, reason);
-                if (current.Item is not null)
+                if (current.Item is not null && current.Item != except)
                 {
                     Skip(current.Item, reason);
                 }

@@ -70,6 +70,21 @@ public enum SkipReason
     /// <summary>What Windows still needs for the next restart cannot be determined (rule B14).</summary>
     UnknownRestart,
 
+    /// <summary>An update waits for its installation or is being installed (rule C8).</summary>
+    UpdatePending,
+
+    /// <summary>An update waits for a restart (rule C8).</summary>
+    UpdateNeedsRestart,
+
+    /// <summary>Windows Update is turned off, so it cannot tell what it still needs (rule C8).</summary>
+    UpdatesDisabled,
+
+    /// <summary>What Windows Update still needs cannot be determined (rule C8).</summary>
+    UnknownUpdates,
+
+    /// <summary>Belongs to an update of which something else has to stay (rule C8).</summary>
+    PartOfUpdate,
+
     /// <summary>Windows did not tell what became of it. It may be deleted.</summary>
     Unknown,
 }

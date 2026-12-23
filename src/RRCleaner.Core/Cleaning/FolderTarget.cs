@@ -1,4 +1,6 @@
+using RRCleaner.Core.Analysis;
 using RRCleaner.Core.Browsers;
+using RRCleaner.Core.Updates;
 using RRCleaner.Core.Windows;
 
 namespace RRCleaner.Core.Cleaning;
@@ -8,12 +10,22 @@ namespace RRCleaner.Core.Cleaning;
 /// <param name="MinimumAge">Younger items stay. Zero turns the check off.</param>
 /// <param name="Browser">Set if the folders belong to a browser, which then must not run.</param>
 /// <param name="Files">Full paths of single files. Nothing else in their folders is touched. Some may be missing.</param>
+/// <param name="FindObstacle">
+/// Tells why the whole target has to stay, or null. May take long or fail. Asked before the analysis and before and
+/// during the deletion.
+/// </param>
+/// <param name="Collections">
+/// Set if each entry of the folders only goes as a whole (rule C8). Folders with these names always stay. In them, the
+/// same applies to each of their entries.
+/// </param>
 internal sealed record FolderTarget(
     string Id,
     Func<IEnumerable<string>> GetFolders,
     TimeSpan MinimumAge = default,
     Browser? Browser = null,
-    IReadOnlyList<string>? Files = null)
+    IReadOnlyList<string>? Files = null,
+    Func<SkipReason?>? FindObstacle = null,
+    IReadOnlyList<string>? Collections = null)
 {
     private static readonly TimeSpan Day = TimeSpan.FromHours(24);
 
@@ -59,7 +71,39 @@ internal sealed record FolderTarget(
                 ],
                 Day,
                 Files: [Path.Join(folders.Windows, "MEMORY.DMP")]),
+            new FolderTarget(
+                SystemTargets.Updates,
+                () => [Path.Join(folders.Windows, @"SoftwareDistribution\Download")],
+                TimeSpan.FromDays(7),
+                FindObstacle: WindowsUpdate.FindObstacle,
+                Collections: ["Install", "SharedFileCache"]),
         ];
+    }
+
+    /// <summary>True for what only collects entries and always stays (rule C8).</summary>
+    /// <param name="folder">The target folder.</param>
+    /// <param name="path">Something in it.</param>
+    public bool IsCollection(string folder, string path) =>
+        Collections?.Contains(path[(folder.Length + 1)..], StringComparer.OrdinalIgnoreCase) == true;
+
+    /// <summary>Returns the entry to which the path belongs, if entries only go as a whole (rule C8), or else null.</summary>
+    /// <param name="folder">The target folder.</param>
+    /// <param name="path">Something in it.</param>
+    public string? FindWhole(string folder, string path)
+    {
+        if (Collections is null || path.Length <= folder.Length)
+        {
+            return null;
+        }
+
+        var entry = GetEntry(folder);
+        return !IsCollection(folder, entry) ? entry : path.Length > entry.Length ? GetEntry(entry) : null;
+
+        string GetEntry(string parent)
+        {
+            var end = path.IndexOf('\\', parent.Length + 1);
+            return end < 0 ? path : path[..end];
+        }
     }
 
     /// <summary>Everything in which items may be deleted.</summary>

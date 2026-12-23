@@ -23,7 +23,7 @@ public static class HelperHost
         }
 
         // The user, or any program of the user, has set the variables.
-        StandardVariables.Restore();
+        StandardVariables.ReplaceAll();
 
         // If this Windows cannot do that, the checks of the cleaner still protect.
         ProcessProtection.BlockUntrustedRedirections();

@@ -18,6 +18,7 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
     private static readonly IBrush CrashReportsColor = Brush.Parse("#BFD98A");
     private static readonly IBrush WindowsTempColor = Brush.Parse("#7D6B91");
     private static readonly IBrush WindowsCrashReportsColor = Brush.Parse("#8C6D46");
+    private static readonly IBrush WindowsUpdatesColor = Brush.Parse("#B56576");
 
     private readonly IComputer _computer;
     private readonly SelectionViewModel _selection;
@@ -207,10 +208,11 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
 
         var checksWindowsTemp = _selection.IsWindowsTempSelected && _helper is not null;
         var checksWindowsCrashReports = _selection.AreWindowsCrashReportsSelected && _helper is not null;
+        var checksWindowsUpdates = _selection.AreWindowsUpdatesSelected && _helper is not null;
         var total = browsers.Count + new[]
         {
             _selection.IsTempSelected, _selection.AreCrashReportsSelected, _selection.IsRecycleBinSelected,
-            checksWindowsTemp, checksWindowsCrashReports,
+            checksWindowsTemp, checksWindowsCrashReports, checksWindowsUpdates,
         }.Count(isChecked => isChecked);
 
         if (_selection.IsTempSelected)
@@ -254,6 +256,18 @@ internal sealed class PreviewViewModel : ViewModel, IDisposable
                 "Absturzberichte von Windows",
                 "Alte Bluescreens und Abstürze von Diensten lassen sich danach nicht mehr untersuchen.",
                 WindowsCrashReportsColor);
+            Progress = ++done / total;
+        }
+
+        if (checksWindowsUpdates)
+        {
+            // Windows itself takes a few seconds to answer.
+            CurrentStep = "Reste von Windows-Updates …";
+            await AnalyzeAsync(
+                SystemTargets.Updates,
+                "Reste von Windows-Updates",
+                "Windows lädt sie neu, falls es sie doch noch einmal braucht.",
+                WindowsUpdatesColor);
             Progress = ++done / total;
         }
 
