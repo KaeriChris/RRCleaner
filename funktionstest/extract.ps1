@@ -9,3 +9,8 @@ Phase 'extract like the Explorer' {
   Get-AuthenticodeSignature "$Dir\RRCleaner.exe" | % Status
   (Get-Item $Exe).VersionInfo | Format-List FileVersion,ProductVersion,ProductName,CompanyName,FileDescription | Out-String
   (Get-Item "$Dir\RRCleaner.Helper.exe").VersionInfo | Format-List FileVersion,ProductVersion,ProductName,CompanyName,FileDescription | Out-String }
+Phase 'first start as downloaded' { [void](Start-Process cmd.exe "/c start `"`" `"$Exe`"" -PassThru -WindowStyle Hidden); Start-Sleep 12; Shot '00-first-start'
+  Get-Process RRCleaner -ErrorAction Ignore | % { "RRCleaner runs, window '$($_.MainWindowTitle)'" }
+  foreach($w in $A::RootElement.FindAll('Children',$All)){ $n=$w.Current.Name; if($n -match 'Security|Sicherheit|SmartScreen|Windows protected'){ "window: $n"; foreach($e in $w.FindAll('Descendants',$All)){ "  $(Kind $e)| $($e.Current.Name)" } } }
+  Get-Process RRCleaner,cmd -ErrorAction Ignore | ? { $_.StartTime -gt (Get-Date).AddSeconds(-40) } | Stop-Process -Force -ErrorAction Ignore }
+Get-ChildItem $Dir -Recurse -File | ? { $env:PART -ne 'c' -or $_.Name -ne 'RRCleaner.Helper.exe' } | Unblock-File

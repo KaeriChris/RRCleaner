@@ -11,6 +11,7 @@ function RunUser($s,$seconds){ $p=Start-Process $pwsh -Credential $cred -LoadUse
 function Snap { $o=[IO.EnumerationOptions]::new(); $o.RecurseSubdirectories=$true; $o.IgnoreInaccessible=$true; $o.AttributesToSkip='ReparsePoint'; $h=[Collections.Generic.HashSet[string]]::new(); foreach($d in 'C:\Users\tester','C:\Windows','C:\ProgramData','C:\$Recycle.Bin'){ foreach($f in [IO.Directory]::EnumerateFileSystemEntries($d,'*',$o)){ [void]$h.Add($f) } }; ,$h }
 Get-Process | ? MainWindowTitle | % { "window: $($_.Name) '$($_.MainWindowTitle)'" }
 Get-Process WWAHost,UserOOBEBroker,CloudExperienceHost* -ErrorAction Ignore | % { "closing $($_.Name)"; $_ | Stop-Process -Force }
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; Shot '00-desktop'
 RunUser extract 120
 if($env:PART -eq 'c'){ . C:\test\admin-c.ps1 } elseif($env:PART -eq 'd'){ RunUser user5 1150 } elseif($env:PART -eq 'a'){
 RunUser user1 600

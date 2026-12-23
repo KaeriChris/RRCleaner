@@ -19,7 +19,8 @@ New-LocalUser gast -Password $sec | Out-Null; Add-LocalGroupMember -SID S-1-5-32
 Set-Content C:\test\geheim.txt $pw -NoNewline; icacls C:\test\geheim.txt /inheritance:r /grant '*S-1-5-18:F' | Out-Null
 Set-ItemProperty $pol ConsentPromptBehaviorAdmin 5; Set-ItemProperty $pol PromptOnSecureDesktop 0; Set-ItemProperty $pol ConsentPromptBehaviorUser 3
 NewFile C:\Windows\MEMORY.DMP 30000000; NewFile C:\Windows\Temp\alt\dienst.log 4000000; AgeTree C:\Windows\MEMORY.DMP 3; AgeTree C:\Windows\Temp\alt 3
-"answering process: $([AsSystem]::Run("`"$pwsh`" -NoProfile -ExecutionPolicy Bypass -Command `"& C:\test\answer.ps1 *> C:\test\out\answer.log`""))"
+$line='"'+$pwsh+'" -NoProfile -ExecutionPolicy Bypass -Command "& C:\test\answer.ps1 *> C:\test\out\answer.log"'
+$id=[AsSystem]::Run($line); "answering process $id"
 RunUser user4 420
 "MEMORY.DMP left: $(Test-Path C:\Windows\MEMORY.DMP)"
 "######## standard user, administrator password of another account"
