@@ -9,6 +9,8 @@ icacls C:\test /grant '*S-1-5-32-545:(OI)(CI)F' /T /Q | Out-Null
 $cred=[pscredential]::new("$env:COMPUTERNAME\tester",$sec); $pwsh=(Get-Command pwsh).Source
 function RunUser($s,$seconds){ $p=Start-Process $pwsh -Credential $cred -LoadUserProfile -WorkingDirectory C:\test -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-Command',"`"& C:\test\$s.ps1 *> C:\test\out\$s.log`""; if(-not $p.WaitForExit($seconds*1000)){ "TIMEOUT $s"; Shot "timeout-$s"; $p.Kill($true) }; Get-Content "C:\test\out\$s.log" }
 function Snap { $o=[IO.EnumerationOptions]::new(); $o.RecurseSubdirectories=$true; $o.IgnoreInaccessible=$true; $o.AttributesToSkip='ReparsePoint'; $h=[Collections.Generic.HashSet[string]]::new(); foreach($d in 'C:\Users\tester','C:\Windows','C:\ProgramData','C:\$Recycle.Bin'){ foreach($f in [IO.Directory]::EnumerateFileSystemEntries($d,'*',$o)){ [void]$h.Add($f) } }; ,$h }
+RunUser extract 120
+if($env:PART -eq 'a'){
 RunUser user1 600
 "######## fill Windows folders"
 NewFile C:\Windows\Temp\alt\dienst.log 4000000; NewFile C:\Windows\Temp\jung.log; AgeTree C:\Windows\Temp\alt 3
@@ -28,7 +30,9 @@ $before=Snap; "before: $($before.Count) entries"
 RunUser user2 600
 $after=Snap; "######## what is gone"; $before | ? { -not $after.Contains($_) } | Sort-Object | Select-Object -First 400
 "cookies after"; & $cdb; Get-Service wuauserv | Format-List Status,StartType | Out-String
+}else{
 RunUser user3 900
 "######## elevated"; $script:Exe='C:\Users\tester\Downloads\RRCleaner-win-x64\RRCleaner.exe'; Phase 'elevated' { Start-App $script:Exe; Shot '40-elevated'; Dump 'elevated' 20; End-App }
+}
 "######## pictures"; Get-ChildItem C:\test\out\*.jpg | Sort-Object Name | % { "##IMG $($_.BaseName)"; $b=[Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)); for($i=0;$i -lt $b.Length;$i+=8000){ "##B64 "+$b.Substring($i,[Math]::Min(8000,$b.Length-$i)) } }
 exit 0

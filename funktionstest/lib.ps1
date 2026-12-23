@@ -1,3 +1,5 @@
+$PSStyle.OutputRendering='PlainText'
+if($env:USERNAME -ne 'tester' -and (whoami) -like '*\tester'){ $h='C:\Users\tester'; $env:USERNAME='tester'; $env:USERPROFILE=$h; $env:HOMEPATH='\Users\tester'; $env:HOME=$null; $env:LOCALAPPDATA="$h\AppData\Local"; $env:APPDATA="$h\AppData\Roaming"; $env:TEMP="$h\AppData\Local\Temp"; $env:TMP=$env:TEMP }
 $ProgressPreference='SilentlyContinue'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms,System.Drawing
 Add-Type @'
