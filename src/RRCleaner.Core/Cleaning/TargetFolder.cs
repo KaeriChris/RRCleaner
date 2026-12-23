@@ -11,8 +11,9 @@ internal sealed class TargetFolder : IDisposable
 {
     private readonly List<OpenItem> _way;
 
-    private TargetFolder(string path, List<OpenItem> way)
+    private TargetFolder(string path, List<OpenItem> way, RestartList restartList)
     {
+        RestartList = restartList;
         Path = path;
         _way = way;
     }
@@ -21,11 +22,16 @@ internal sealed class TargetFolder : IDisposable
 
     public OpenItem Folder => _way[^1];
 
+    /// <summary>What must stay in this folder for the next restart (rule B14), as of the time of opening.</summary>
+    public RestartList RestartList { get; }
+
+    /// <param name="place">The folder to open. If only one file in it is a target, the caller must keep to that.</param>
     /// <param name="obstacle">Why the target is not allowed or cannot be opened. Null on success.</param>
     /// <returns>Null if there is an obstacle.</returns>
-    public static TargetFolder? Open(string path, TargetRules rules, out SkippedItem? obstacle)
+    public static TargetFolder? Open(TargetPlace place, TargetRules rules, out SkippedItem? obstacle)
     {
-        obstacle = rules.CheckTarget(path) is { } reason ? new SkippedItem(path, reason) : null;
+        var path = place.Folder;
+        obstacle = rules.CheckTarget(place) is { } reason ? new SkippedItem(place.Path, reason) : null;
         if (obstacle is not null)
         {
             return null;
@@ -61,7 +67,19 @@ internal sealed class TargetFolder : IDisposable
                 return null;
             }
 
-            return result = new TargetFolder(path, way);
+            if (rules.ReadRestartList()?.For(path) is not { } restartList)
+            {
+                obstacle = new SkippedItem(path, SkipReason.UnknownRestart);
+                return null;
+            }
+
+            if (restartList.Covers(path))
+            {
+                obstacle = new SkippedItem(path, SkipReason.NeededForRestart);
+                return null;
+            }
+
+            return result = new TargetFolder(path, way, restartList);
         }
         catch (Win32Exception error)
         {

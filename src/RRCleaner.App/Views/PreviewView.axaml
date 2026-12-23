@@ -31,6 +31,16 @@
             <TextBlock Classes="lead" Text="Noch ist nichts gelöscht. Klappe einen Bereich auf, um einzelne Einträge zu behalten. „Immer behalten“ macht daraus eine Ausnahme." />
           </StackPanel>
 
+          <Border Classes="notice" IsVisible="{Binding IsExpired}">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Margin="16,0,0,0" Command="{Binding Restart}" Content="Neue Vorschau" />
+              <StackPanel>
+                <TextBlock Classes="strong" Text="Diese Vorschau ist abgelaufen." />
+                <TextBlock Text="Das Hilfsprogramm mit Adminrechten hat sich beendet, spätestens nach 15 Minuten ohne Eingabe. Für eine neue Vorschau fragt Windows noch einmal. Deine Auswahl bleibt erhalten." />
+              </StackPanel>
+            </DockPanel>
+          </Border>
+
           <Border Height="40" CornerRadius="8" ClipToBounds="True" Background="{StaticResource Line}">
             <v:ShareBar Shares="{Binding Shares}" />
           </Border>

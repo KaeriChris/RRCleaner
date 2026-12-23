@@ -5,6 +5,7 @@ using RRCleaner.Core.Analysis;
 using RRCleaner.Core.Cleaning;
 using RRCleaner.Core.Cookies;
 using RRCleaner.Core.Exclusions;
+using RRCleaner.Core.Helper;
 
 namespace RRCleaner.App.ViewModels;
 
@@ -13,6 +14,7 @@ internal sealed class CleaningViewModel : ViewModel, IDisposable
 {
     private readonly IComputer _computer;
     private readonly IReadOnlyList<PreviewGroupViewModel> _groups;
+    private readonly ISystemHelper? _helper;
     private readonly List<DeletedRow> _deleted = [];
     private readonly List<SkippedRow> _skipped;
     private readonly CancellationTokenSource _cancellation = new();
@@ -25,9 +27,14 @@ internal sealed class CleaningViewModel : ViewModel, IDisposable
 
     /// <param name="groups">The preview as the user has confirmed it.</param>
     /// <param name="staying">What the preview has already left out.</param>
+    /// <param name="helper">Set if the preview needed it. It ends with the deletion.</param>
     public CleaningViewModel(
-        IComputer computer, IReadOnlyList<PreviewGroupViewModel> groups, IEnumerable<StayingItem> staying)
+        IComputer computer,
+        IReadOnlyList<PreviewGroupViewModel> groups,
+        IEnumerable<StayingItem> staying,
+        ISystemHelper? helper)
     {
+        _helper = helper;
         _computer = computer;
         _groups = [.. groups.Where(group => group.Count > 0)];
         _skipped = [.. staying.Select(item => new SkippedRow(item.Text))];
@@ -95,7 +102,11 @@ internal sealed class CleaningViewModel : ViewModel, IDisposable
 
     public bool HasSkipped => _skipped.Count > 0;
 
-    public void Dispose() => _cancellation.Dispose();
+    public void Dispose()
+    {
+        _helper?.Dispose();
+        _cancellation.Dispose();
+    }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types",
         Justification = "The user must see what was deleted before the error. The error is shown too.")]
@@ -114,7 +125,7 @@ internal sealed class CleaningViewModel : ViewModel, IDisposable
 
         if (exclusions is not null)
         {
-            var cleaners = _computer.GetCleaners().ToDictionary(cleaner => cleaner.Id);
+            var cleaners = _computer.GetCleaners().Concat(_helper?.Cleaners ?? []).ToDictionary(cleaner => cleaner.Id);
             double done = 0;
             var total = _groups.Sum(group => group.Count);
             foreach (var group in _groups)
@@ -149,6 +160,7 @@ internal sealed class CleaningViewModel : ViewModel, IDisposable
             }
         }
 
+        _helper?.Dispose();
         NotifyAll();
         IsCleaning = false;
         Finished?.Invoke();

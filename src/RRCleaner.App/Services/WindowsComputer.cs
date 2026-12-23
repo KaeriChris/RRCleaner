@@ -3,6 +3,7 @@ using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cleaning;
 using RRCleaner.Core.Cookies;
 using RRCleaner.Core.Exclusions;
+using RRCleaner.Core.Helper;
 using RRCleaner.Core.Windows;
 
 namespace RRCleaner.App.Services;
@@ -30,6 +31,9 @@ internal sealed class WindowsComputer : IComputer
     public IReadOnlyList<IAnalyzer> GetAnalyzers() => Analyzers.ForCurrentUser();
 
     public IReadOnlyList<ICleaner> GetCleaners() => Cleaners.ForCurrentUser();
+
+    public Task<ISystemHelper?> StartHelperAsync(CancellationToken cancellationToken) =>
+        SystemHelper.StartAsync(cancellationToken);
 
     public CookieCleaningResult DeleteCookies(
         ProfileCookies preview, IReadOnlyCollection<string> sites, IReadOnlyCollection<Exclusion> exclusions) =>

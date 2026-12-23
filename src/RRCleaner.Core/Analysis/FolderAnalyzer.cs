@@ -13,28 +13,74 @@ internal sealed class FolderAnalyzer(FolderTarget target, Lazy<TargetRules> rule
     public IReadOnlyList<AnalysisEntry> Analyze(CancellationToken cancellationToken)
     {
         var entries = new List<AnalysisEntry>();
-        foreach (var folder in target.GetFolders())
+        foreach (var place in target.GetPlaces())
         {
-            AnalyzeFolder(folder, entries, cancellationToken);
+            if (place.OnlyFile is null)
+            {
+                AnalyzeFolder(place, entries, cancellationToken);
+            }
+            else
+            {
+                AnalyzeFile(place, entries);
+            }
         }
 
         return entries;
     }
 
-    private void AnalyzeFolder(string targetFolder, List<AnalysisEntry> entries, CancellationToken cancellationToken)
+    private void AnalyzeFile(TargetPlace place, List<AnalysisEntry> entries)
     {
+        if (!File.Exists(place.Path))
+        {
+            return;
+        }
+
+        using var opened = TargetFolder.Open(place, rules.Value, out var obstacle);
+        if (opened is null)
+        {
+            entries.Add(obstacle!);
+            return;
+        }
+
+        try
+        {
+            // From the list of the folder, because the file itself may be in use.
+            var file = opened.Folder.List().Find(entry =>
+                !entry.IsDirectory && string.Equals(entry.Name, place.OnlyFile, StringComparison.OrdinalIgnoreCase));
+            if (file is not null)
+            {
+                var obstacleToFile = opened.RestartList.Covers(place.Path)
+                    ? SkipReason.NeededForRestart
+                    : rules.Value.CheckItem(place.Path, file, target.MinimumAge, _time.GetUtcNow().ToFileTime());
+                entries.Add(obstacleToFile is { } reason
+                    ? new SkippedItem(place.Path, reason)
+                    : new FoundItem(place.Path, file.Size, IsDirectory: false, file.Version));
+            }
+        }
+        catch (IOException)
+        {
+            entries.Add(new SkippedItem(place.Path, SkipReason.Unreadable));
+        }
+    }
+
+    private void AnalyzeFolder(TargetPlace place, List<AnalysisEntry> entries, CancellationToken cancellationToken)
+    {
+        var targetFolder = place.Folder;
         if (!Directory.Exists(targetFolder))
         {
             return;
         }
 
-        using (TargetFolder.Open(targetFolder, rules.Value, out var obstacle))
+        RestartList restartList;
+        using (var opened = TargetFolder.Open(place, rules.Value, out var obstacle))
         {
-            if (obstacle is not null)
+            if (opened is null)
             {
-                entries.Add(obstacle);
+                entries.Add(obstacle!);
                 return;
             }
+
+            restartList = opened.RestartList;
         }
 
         var now = _time.GetUtcNow().ToFileTime();
@@ -54,7 +100,8 @@ internal sealed class FolderAnalyzer(FolderTarget target, Lazy<TargetRules> rule
 
                 // Windows is late in updating the times in the list of the parent folder.
                 folder.Version = current.Version;
-                folder.Reason = rules.Value.CheckItem(folder.Path, current, target.MinimumAge, now);
+                folder.Reason = rules.Value.CheckItem(folder.Path, current, target.MinimumAge, now)
+                    ?? (restartList.NeedsFolder(folder.Path) ? SkipReason.NeededForRestart : null);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
@@ -65,6 +112,12 @@ internal sealed class FolderAnalyzer(FolderTarget target, Lazy<TargetRules> rule
             foreach (var child in children)
             {
                 var path = Path.Join(folder.Path, child.Name);
+                if (restartList.Covers(path))
+                {
+                    Skip(folder, path, SkipReason.NeededForRestart);
+                    continue;
+                }
+
                 var reason = rules.Value.CheckItem(path, child, target.MinimumAge, now);
                 if (child.IsDirectory && reason is not (SkipReason.Redirected or SkipReason.Protected))
                 {

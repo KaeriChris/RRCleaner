@@ -27,6 +27,10 @@ internal sealed class RecycleBinAnalyzer(IRecycleBin recycleBin, Lazy<TargetRule
                 // The preview could not name everything that Windows would delete.
                 entries.Add(new SkippedItem(drive.Key, SkipReason.Unreadable));
             }
+            else if (RecycleBinCleaner.FindRestartObstacle(rules.Value, drive) is { } obstacle)
+            {
+                entries.Add(new SkippedItem(drive.Key, obstacle));
+            }
             else
             {
                 entries.AddRange(drive);

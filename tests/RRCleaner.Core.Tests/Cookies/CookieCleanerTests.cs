@@ -342,12 +342,29 @@ public sealed class CookieCleanerTests : IDisposable
         });
     }
 
+    // T43, T44
+    [Theory]
+    [InlineData(true, SkipReason.NeededForRestart)]
+    [InlineData(false, SkipReason.UnknownRestart)]
+    public void Changes_nothing_if_Windows_needs_the_file_for_the_next_restart(bool isReadable, SkipReason reason)
+    {
+        Create(Browser.Chrome);
+        var preview = Read(Browser.Chrome);
+        var list = () => isReadable ? RestartList.Parse([@"\??\" + GetDatabase(Browser.Chrome), ""]) : null;
+
+        AssertUnchanged(Browser.Chrome, reason, () => CreateCleaner(restartList: list).Clean(preview, ["amazon.de"], []));
+    }
+
     private static Func<Browser, bool> NotRunning => _ => false;
 
     private UserFolders Folders => new(_folder.PathOf("Local"), _folder.PathOf("Roaming"));
 
-    private CookieCleaner CreateCleaner(Func<Browser, bool>? isRunning = null, Action? beforeCommit = null) =>
-        new(Folders, new Lazy<TargetRules>(() => new TargetRules()), isRunning ?? NotRunning)
+    private CookieCleaner CreateCleaner(
+        Func<Browser, bool>? isRunning = null, Action? beforeCommit = null, Func<RestartList?>? restartList = null) =>
+        new(
+            Folders,
+            new Lazy<TargetRules>(() => new TargetRules(readRestartList: restartList ?? (() => RestartList.Empty))),
+            isRunning ?? NotRunning)
         {
             ProtectionTime = TimeSpan.Zero,
             BeforeCommit = beforeCommit,

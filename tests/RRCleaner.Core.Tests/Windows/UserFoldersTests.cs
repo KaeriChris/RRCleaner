@@ -13,9 +13,13 @@ public class UserFoldersTests
     [Fact]
     public void Ignores_environment_variables()
     {
-        string[] variables = ["TEMP", "TMP", "LOCALAPPDATA", "APPDATA", "USERPROFILE", "windir"];
+        string[] variables =
+        [
+            "TEMP", "TMP", "LOCALAPPDATA", "APPDATA", "USERPROFILE", "windir", "SystemRoot", "SystemDrive", "ProgramData",
+            "ALLUSERSPROFILE", "PUBLIC",
+        ];
         var before = UserFolders.OfCurrentUser();
-        var windows = KnownFolder.GetPath(KnownFolder.Windows);
+        var system = SystemFolders.OfThisComputer();
         var original = variables.ToDictionary(name => name, Environment.GetEnvironmentVariable);
         try
         {
@@ -28,13 +32,14 @@ public class UserFoldersTests
 
             Assert.Equal(before.LocalAppData, after.LocalAppData);
             Assert.Equal(before.RoamingAppData, after.RoamingAppData);
+            Assert.Equal(system, SystemFolders.OfThisComputer());
             Assert.EndsWith(@"\AppData\Local", after.LocalAppData, StringComparison.OrdinalIgnoreCase);
             Assert.EndsWith(@"\AppData\Roaming", after.RoamingAppData, StringComparison.OrdinalIgnoreCase);
 
             // T14 from docs/loeschregeln.md
             var temp = FolderTarget.OfUser(after).Single(target => target.Id == "user.temp");
             Assert.Equal([Path.Join(before.LocalAppData, "Temp")], temp.GetFolders());
-            Assert.Equal(SkipReason.Protected, new TargetRules().CheckTarget(windows));
+            Assert.Equal(SkipReason.Protected, new TargetRules().CheckTarget(new TargetPlace(system.Windows)));
         }
         finally
         {

@@ -4,6 +4,7 @@ using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cleaning;
 using RRCleaner.Core.Cookies;
 using RRCleaner.Core.Exclusions;
+using RRCleaner.Core.Helper;
 using RRCleaner.Core.Recycling;
 
 namespace RRCleaner.App.Tests;
@@ -31,6 +32,7 @@ internal sealed class FakeComputer : IComputer
             new SkippedItem($@"{Temp}\editor.lock", SkipReason.TooRecent),
             new SkippedItem($@"{Temp}\link", SkipReason.Redirected),
         ]),
+        new FakeAnalyzer("user.crashreports", _ => []),
         new FakeAnalyzer("user.recyclebin", _ =>
         [
             new RecycledItem(@"C:\Users\Kim\Desktop\Fotos alt", 900 << 20, @"C:\$Recycle.Bin\S-1\$R1", 1) { IsFolder = true },
@@ -96,6 +98,17 @@ internal sealed class FakeComputer : IComputer
 
     public IReadOnlyList<ICleaner> GetCleaners() => [.. Analyzers.Select(analyzer => new FakeCleaner(this, analyzer.Id))];
 
+    /// <summary>How the user answers the question for administrator rights. By default, they decline.</summary>
+    public Func<ISystemHelper?> OnHelperStart { get; set; } = () => null;
+
+    public int HelperStarts { get; private set; }
+
+    public Task<ISystemHelper?> StartHelperAsync(CancellationToken cancellationToken)
+    {
+        HelperStarts++;
+        return Task.FromResult(OnHelperStart());
+    }
+
     public CookieCleaningResult DeleteCookies(
         ProfileCookies preview, IReadOnlyCollection<string> sites, IReadOnlyCollection<Exclusion> exclusions)
     {
@@ -122,6 +135,38 @@ internal sealed class FakeComputer : IComputer
     private static FoundItem File(string location, long size) => new(location, size, IsDirectory: false, default);
 
     private static CookieSite Site(string name, int count) => new(name, [new CookieHost(name, count)]);
+}
+
+internal sealed class FakeHelper(FakeComputer computer) : ISystemHelper
+{
+    private readonly TaskCompletionSource _ended = new();
+
+    public IReadOnlyList<IAnalyzer> Analyzers { get; } =
+    [
+        new FakeAnalyzer("windows.temp", _ =>
+        [
+            new FoundItem(@"C:\Windows\Temp\setup\a.log", 600 << 20, IsDirectory: false, default),
+            new FoundItem(@"C:\Windows\Temp\setup", 0, IsDirectory: true, default),
+            new FoundItem(@"C:\Windows\Temp\b.log", 40 << 20, IsDirectory: false, default),
+            new SkippedItem(@"C:\Windows\Temp\c.log", SkipReason.TooRecent),
+        ]),
+        new FakeAnalyzer("windows.crashreports", _ =>
+            [new FoundItem(@"C:\Windows\MEMORY.DMP", 1290L << 20, IsDirectory: false, default)]),
+    ];
+
+    public IReadOnlyList<ICleaner> Cleaners => [.. Analyzers.Select(analyzer => new FakeCleaner(computer, analyzer.Id))];
+
+    public Task Ended => _ended.Task;
+
+    public bool IsDisposed { get; private set; }
+
+    public void End() => _ended.TrySetResult();
+
+    public void Dispose()
+    {
+        IsDisposed = true;
+        End();
+    }
 }
 
 internal sealed class FakeCleaner(FakeComputer computer, string id) : ICleaner

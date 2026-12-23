@@ -1,5 +1,6 @@
 using RRCleaner.Core.Analysis;
 using RRCleaner.Core.Cleaning;
+using RRCleaner.Core.Windows;
 using Xunit;
 
 namespace RRCleaner.Core.Tests.Analysis;
@@ -138,7 +139,7 @@ public sealed class FolderAnalyzerTests : IDisposable
         string target, TimeSpan minimumAge = default, TimeSpan timeOffset = default) =>
         new FolderAnalyzer(
             new FolderTarget("test", () => [target], minimumAge),
-            new Lazy<TargetRules>(() => new TargetRules()),
+            new Lazy<TargetRules>(() => new TargetRules(readRestartList: () => RestartList.Empty)),
             new ShiftedTime(timeOffset))
             .Analyze(TestContext.Current.CancellationToken);
 }

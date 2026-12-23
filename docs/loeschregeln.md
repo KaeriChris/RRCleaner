@@ -80,6 +80,8 @@ Für den Papierkorb gilt zusätzlich:
 
 **B13. Fehler und Abbruch.** Ein Fehler betrifft nur den einzelnen Eintrag. Im Zweifel bleibt er stehen. Abbrechen wirkt vor dem nächsten Eintrag. Das Ergebnis nennt Gelöschtes, Übersprungenes und den Grund und zählt nur tatsächlich Gelöschtes.
 
+**B14. Ausstehenden Neustart achten.** Installationen und Updates legen Dateien ab, die Windows erst beim nächsten Neustart verschiebt oder löscht. Sie stehen in `PendingFileRenameOperations` und `PendingFileRenameOperations2` unter `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager`. RRCleaner liest diese Werte nur. Alles, was dort als Quelle oder Ziel steht, bleibt in jedem Ziel stehen, bei Ordnern samt Inhalt. Geprüft wird beim Analysieren und erneut vor dem Löschen. Lassen sich die Werte nicht lesen oder zuordnen, bleibt das ganze Ziel stehen. Restrisiko: Merkt sich ein Installationsprogramm seine Dateien an anderer Stelle, erkennt RRCleaner das nicht. Dort schützt nur das Mindestalter.
+
 **Verbotene Aufrufe im Produktcode:** `File.Delete`, `Directory.Delete`, `FileInfo.Delete`, `DirectoryInfo.Delete`, `FileOptions.DeleteOnClose`, `DeleteFile`, `RemoveDirectory`, `SHFileOperation`, `IFileOperation`. .NET betritt bei `Directory.Delete` zwar keine Junctions, arbeitet aber [mit Pfaden](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Private.CoreLib/src/System/IO/FileSystem.Windows.cs) und verletzt damit B2. SQLite darf seine eigenen Begleitdateien verwalten. Die CI soll die Aufrufe ablehnen, zum Beispiel mit `Microsoft.CodeAnalysis.BannedApiAnalyzers`.
 
 ## C. Zusätzliche Regeln für den Helfer
@@ -226,6 +228,8 @@ Alle Tests laufen in der Windows-CI in einem eigens angelegten Testordner, nie g
 | T40 | Datei im Papierkorb oder in einem Ordner darin ist geöffnet | Ganzes Laufwerk bleibt, Meldung nennt den Grund | B7, B12 |
 | T41 | Eintrag im Papierkorb kommt nach der Vorschau dazu oder gehört zu einer Ausnahme | Ganzes Laufwerk bleibt | B5, B12 |
 | T42 | Nach dem Leeren liegt eine Datei noch auf der Platte | Zählt nicht als gelöscht | B12, B13 |
+| T43 | Datei oder Ordner im Ziel steht als Quelle oder Ziel in der Liste für den Neustart, auch mit kurzem Namen und neben Einträgen mit leerem Ziel | Bleibt samt Inhalt, der Rest wird gelöscht | B14 |
+| T44 | Eintrag kommt nach der Vorschau dazu; Liste ist nicht lesbar | Eintrag bleibt; ganzes Ziel bleibt | B14 |
 
 Die CI läuft auf Windows Server. Ob ein Schalter wirkt, muss deshalb zusätzlich auf Windows 10 und 11 geprüft werden, möglichst auch auf Home. Bis dahin gilt er als ungeprüft und erscheint nicht im Release.
 

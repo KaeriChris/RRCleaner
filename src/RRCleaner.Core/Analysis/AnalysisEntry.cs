@@ -64,6 +64,12 @@ public enum SkipReason
     /// <summary>A database whose structure this version does not know.</summary>
     UnknownFormat,
 
+    /// <summary>Windows still needs it for the next restart (rule B14).</summary>
+    NeededForRestart,
+
+    /// <summary>What Windows still needs for the next restart cannot be determined (rule B14).</summary>
+    UnknownRestart,
+
     /// <summary>Windows did not tell what became of it. It may be deleted.</summary>
     Unknown,
 }

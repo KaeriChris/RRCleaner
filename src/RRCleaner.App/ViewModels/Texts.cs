@@ -16,8 +16,8 @@ internal static class Texts
         $"In deinem Benutzerkonto wurde kein passender Browser gefunden. RRCleaner kennt {SupportedBrowsers}.";
 
     public static string Scope { get; } =
-        "RRCleaner prüft nur deinen Ordner für temporäre Dateien, deinen Papierkorb sowie Caches und Cookies von "
-        + $"{SupportedBrowsers}. In deinen Dokumenten, Bildern oder Downloads sucht es nicht.";
+        "RRCleaner prüft nur deinen Ordner für temporäre Dateien, deinen Papierkorb, Absturzberichte, den Temp-Ordner von "
+        + $"Windows sowie Caches und Cookies von {SupportedBrowsers}. In deinen Dokumenten, Bildern oder Downloads sucht es nicht.";
 
     public static string Name(Browser browser) => browser == Browser.OperaGx ? "Opera GX" : browser.ToString();
 
@@ -57,6 +57,8 @@ internal static class Texts
             SkipReason.NotEmpty => $"{Count(count, "Ordner", "Ordner")}, noch nicht leer",
             SkipReason.Refused => $"{items}, von Windows nicht freigegeben",
             SkipReason.UnknownFormat => $"{items} in einem unbekannten Format",
+            SkipReason.NeededForRestart => $"{items}, von Windows für den nächsten Neustart vorgemerkt",
+            SkipReason.UnknownRestart => $"{items}, weil unklar ist, was Windows für den nächsten Neustart braucht",
             SkipReason.Unknown => $"{items}, Ergebnis unbekannt",
             _ => $"{items}, nicht lesbar",
         };
@@ -74,6 +76,8 @@ internal static class Texts
         SkipReason.ReadOnly => "Alle bleiben, weil die Cookie-Datei schreibgeschützt ist.",
         SkipReason.Protected => "Alle bleiben, weil sie an einem geschützten Ort liegen.",
         SkipReason.UnsupportedDrive => "Alle bleiben, weil RRCleaner auf diesem Laufwerk nichts löscht.",
+        SkipReason.NeededForRestart => "Alle bleiben, weil Windows die Cookie-Datei für den nächsten Neustart vorgemerkt hat.",
+        SkipReason.UnknownRestart => "Alle bleiben, weil unklar ist, was Windows für den nächsten Neustart braucht.",
         SkipReason.Refused => "Alle bleiben, weil Windows sie nicht freigibt.",
         _ => "Alle bleiben, weil die Cookie-Datei beschädigt ist oder sich nicht bearbeiten lässt.",
     };
@@ -90,6 +94,10 @@ internal static class Texts
             SkipReason.Changed => $"{name} bleibt ganz stehen, weil er sich seit der Vorschau verändert hat",
             SkipReason.Excluded => $"{name} bleibt ganz stehen, weil darin etwas zu deinen Ausnahmen gehört",
             SkipReason.UnsupportedDrive => $"{name} bleibt stehen, weil RRCleaner auf diesem Laufwerk nichts löscht",
+            SkipReason.NeededForRestart =>
+                $"{name} bleibt ganz stehen, weil Windows etwas darin für den nächsten Neustart vorgemerkt hat",
+            SkipReason.UnknownRestart =>
+                $"{name} bleibt stehen, weil unklar ist, was Windows für den nächsten Neustart braucht",
             SkipReason.Unreadable => $"{name} bleibt stehen, weil sich nicht alles darin anzeigen lässt",
             _ => $"{name} bleibt ganz stehen, weil Windows etwas darin nicht freigibt",
         };

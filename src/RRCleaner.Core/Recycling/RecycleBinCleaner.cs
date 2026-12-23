@@ -80,6 +80,13 @@ internal sealed class RecycleBinCleaner(IRecycleBin recycleBin, Lazy<TargetRules
         return new CleaningResult(deleted.Count, 0, deleted.Sum(item => item.SizeInBytes), skipped, wasCancelled);
     }
 
+    /// <summary>Follows rule B14. Windows can only empty the drive as a whole, so one item keeps everything.</summary>
+    public static SkipReason? FindRestartObstacle(TargetRules rules, IEnumerable<RecycledItem> items) =>
+        rules.ReadRestartList() is not { } restartList ? SkipReason.UnknownRestart
+        : items.Any(item => restartList.Covers(item.StoredAt) || restartList.NeedsFolder(item.StoredAt))
+            ? SkipReason.NeededForRestart
+        : null;
+
     private SkipReason? FindObstacle(
         string drive,
         HashSet<RecycledItem> confirmed,
@@ -94,6 +101,11 @@ internal sealed class RecycleBinCleaner(IRecycleBin recycleBin, Lazy<TargetRules
         if (confirmed.Any(item => exclusions.Any(item.IsCoveredBy)))
         {
             return SkipReason.Excluded;
+        }
+
+        if (FindRestartObstacle(rules.Value, confirmed) is { } needed)
+        {
+            return needed;
         }
 
         foreach (var item in confirmed)

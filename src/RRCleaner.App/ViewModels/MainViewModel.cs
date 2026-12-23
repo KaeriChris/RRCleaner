@@ -20,7 +20,7 @@ internal sealed class MainViewModel : ViewModel
         Browsers = new BrowsersViewModel(Selection, ShowSelection);
         ShowBrowsers = new Command(() => OpenAsync(null));
         ShowExclusions = new Command(() => Page = Exclusions);
-        Selection.Started += StartPreview;
+        Selection.Started += Start;
         foreach (var browser in Selection.Browsers)
         {
             browser.Opened += () => new Command(() => OpenAsync(browser)).Execute(null);
@@ -56,7 +56,7 @@ internal sealed class MainViewModel : ViewModel
         }
     }
 
-    public bool IsCleaning => Page is SelectionViewModel or PreviewViewModel or CleaningViewModel;
+    public bool IsCleaning => Page is SelectionViewModel or AdministratorViewModel or PreviewViewModel or CleaningViewModel;
 
     /// <summary>False while something is being deleted.</summary>
     public bool CanNavigate => Page is not CleaningViewModel { IsCleaning: true };
@@ -96,9 +96,22 @@ internal sealed class MainViewModel : ViewModel
         return Browsers.ShowAsync(browser);
     }
 
-    private void StartPreview()
+    private void Start()
     {
-        var preview = new PreviewViewModel(_computer, Selection, Exclusions);
+        if (Selection.NeedsAdministrator)
+        {
+            Page = new AdministratorViewModel(StartPreview, () => Page = Selection);
+        }
+        else
+        {
+            StartPreview(withWindows: true);
+        }
+    }
+
+    /// <param name="withWindows">Whether to ask for administrator rights if something selected needs them.</param>
+    private void StartPreview(bool withWindows)
+    {
+        var preview = new PreviewViewModel(_computer, Selection, Exclusions, withWindows);
         preview.Closed += () => Page = Selection;
         preview.Confirmed += () => StartCleaning(preview);
         Page = preview;
@@ -107,7 +120,7 @@ internal sealed class MainViewModel : ViewModel
 
     private void StartCleaning(PreviewViewModel preview)
     {
-        var cleaning = new CleaningViewModel(_computer, preview.Groups, preview.Staying);
+        var cleaning = new CleaningViewModel(_computer, preview.Groups, preview.Staying, preview.TakeHelper());
         cleaning.Finished += () =>
         {
             Notify(nameof(CanNavigate));

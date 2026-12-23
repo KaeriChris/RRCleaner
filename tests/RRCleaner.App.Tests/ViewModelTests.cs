@@ -131,6 +131,8 @@ public class ViewModelTests
             return [];
         });
         var main = new MainViewModel(_computer);
+        main.Selection.IsWindowsTempSelected = false;
+        main.Selection.AreWindowsCrashReportsSelected = false;
         main.Selection.Start.Execute(null);
         await started.WaitAsync(TestContext.Current.CancellationToken);
 
@@ -286,13 +288,15 @@ public class ViewModelTests
 
     internal static async Task<PreviewViewModel> PreviewAsync(MainViewModel main)
     {
+        main.Selection.IsWindowsTempSelected = false;
+        main.Selection.AreWindowsCrashReportsSelected = false;
         main.Selection.Start.Execute(null);
         var preview = Assert.IsType<PreviewViewModel>(main.Page);
         await WaitAsync(preview);
         return preview;
     }
 
-    private static async Task WaitAsync(PreviewViewModel preview)
+    internal static async Task WaitAsync(PreviewViewModel preview)
     {
         while (preview.IsChecking)
         {

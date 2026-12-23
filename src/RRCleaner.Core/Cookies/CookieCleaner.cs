@@ -78,7 +78,7 @@ public sealed class CookieCleaner
             return Failed(SkipReason.BrowserRunning);
         }
 
-        using var folder = TargetFolder.Open(store.Folder, _rules.Value, out var obstacle);
+        using var folder = TargetFolder.Open(new TargetPlace(store.Folder), _rules.Value, out var obstacle);
         if (folder is null)
         {
             return Failed(obstacle!.Reason);
@@ -134,6 +134,11 @@ public sealed class CookieCleaner
         if (entry.IsReadOnly)
         {
             return SkipReason.ReadOnly;
+        }
+
+        if (folder.RestartList.Covers(store.Database))
+        {
+            return SkipReason.NeededForRestart;
         }
 
         return files.HasPendingChanges || entry.Size != expected.SizeInBytes || entry.Version != expected.Version

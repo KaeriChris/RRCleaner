@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/RRCleaner.App/RRCleaner.App.csproj" />
     <Project Path="src/RRCleaner.Core/RRCleaner.Core.csproj" />
+    <Project Path="src/RRCleaner.Helper/RRCleaner.Helper.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/RRCleaner.App.Tests/RRCleaner.App.Tests.csproj" />

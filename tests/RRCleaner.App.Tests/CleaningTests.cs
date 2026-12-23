@@ -203,6 +203,7 @@ public class CleaningTests
             new CleaningResult(0, 0, 0, [new SkippedItem(@"C:\", SkipReason.InUse)], WasCancelled: false);
         var main = new MainViewModel(_computer);
         main.Selection.IsTempSelected = false;
+        main.Selection.AreCrashReportsSelected = false;
         main.Selection.IsRecycleBinSelected = true;
         Assert.All(main.Selection.Browsers, browser => browser.IsCacheSelected = false);
 
@@ -255,6 +256,7 @@ public class CleaningTests
     {
         var main = new MainViewModel(_computer);
         main.Selection.IsTempSelected = false;
+        main.Selection.AreCrashReportsSelected = false;
         Assert.All(main.Selection.Browsers, browser => browser.IsCacheSelected = false);
         return main;
     }

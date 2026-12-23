@@ -3,6 +3,7 @@ using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cleaning;
 using RRCleaner.Core.Cookies;
 using RRCleaner.Core.Exclusions;
+using RRCleaner.Core.Helper;
 
 namespace RRCleaner.App.Services;
 
@@ -19,6 +20,9 @@ internal interface IComputer
     IReadOnlyList<IAnalyzer> GetAnalyzers();
 
     IReadOnlyList<ICleaner> GetCleaners();
+
+    /// <summary>See <see cref="SystemHelper.StartAsync"/>.</summary>
+    Task<ISystemHelper?> StartHelperAsync(CancellationToken cancellationToken);
 
     /// <summary>See <see cref="CookieCleaner.Clean"/>. Blocks the calling thread.</summary>
     CookieCleaningResult DeleteCookies(

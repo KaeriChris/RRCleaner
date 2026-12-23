@@ -38,6 +38,10 @@ jobs:
         run: dotnet test --solution RRCleaner.slnx --no-build --configuration Release
       - name: Publish
         run: dotnet publish src/RRCleaner.App --runtime win-x64 --configuration Release --output artifacts/RRCleaner
+      - name: Publish the helper
+        run: dotnet publish src/RRCleaner.Helper --runtime win-x64 --configuration Release --output artifacts/RRCleaner
+      - name: Check the helper
+        run: ./tests/check-helper.ps1 artifacts/RRCleaner
       - name: Check that the program starts
         run: |
           $app = Start-Process artifacts/RRCleaner/RRCleaner.exe -PassThru

@@ -5,7 +5,7 @@
              x:Class="RRCleaner.App.Views.SelectionView" x:DataType="vm:SelectionViewModel">
   <DockPanel>
     <v:StartBar DockPanel.Dock="Bottom" Title="{Binding Title}"
-                Hint="Dafür sind keine Adminrechte nötig." />
+                Hint="{Binding Hint}" />
     <ScrollViewer>
       <StackPanel Margin="44,32,44,28" Spacing="26">
         <StackPanel Spacing="6">
@@ -34,10 +34,48 @@
             </Grid>
           </Border>
           <Border Classes="row">
+            <CheckBox IsChecked="{Binding AreCrashReportsSelected}" AutomationProperties.Name="Absturzberichte">
+              <StackPanel>
+                <TextBlock Classes="strong" Text="Absturzberichte" />
+                <TextBlock Classes="small" Text="Protokolle abgestürzter Programme, älter als 24 Stunden" />
+              </StackPanel>
+            </CheckBox>
+          </Border>
+          <Border Classes="row">
             <CheckBox IsChecked="{Binding IsRecycleBinSelected}" AutomationProperties.Name="Papierkorb">
               <StackPanel>
                 <TextBlock Classes="strong" Text="Papierkorb" />
                 <TextBlock Classes="small" Text="Alles, was gerade im Papierkorb liegt" />
+              </StackPanel>
+            </CheckBox>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="6">
+          <Grid ColumnDefinitions="Auto,Auto,*">
+            <TextBlock Classes="h2" Text="Windows" />
+            <Path Grid.Column="1" Width="15" Height="16" Margin="10,0,2,0" VerticalAlignment="Center" Fill="#E3C56A"
+                  Stroke="{StaticResource DarkGreen}" StrokeThickness="1.3" AutomationProperties.Name="Braucht Adminrechte"
+                  Data="M7.5 1 14 3.2v4.6c0 3.6-2.7 6.2-6.5 7.4C3.7 14 1 11.4 1 7.8V3.2z" />
+            <ToggleButton Grid.Column="2" Classes="info" Name="WindowsInfo" HorizontalAlignment="Left"
+                          AutomationProperties.Name="Mehr zu Dateien von Windows" />
+          </Grid>
+          <Border Classes="grey" IsVisible="{Binding #WindowsInfo.IsChecked}">
+            <TextBlock Classes="small" Text="Diese Dateien gehören zu Windows, nicht zu deinem Konto. Ein eigenes Hilfsprogramm prüft und löscht sie. Nur dieses Hilfsprogramm bekommt Adminrechte, die Oberfläche nie." />
+          </Border>
+          <Border Classes="row">
+            <CheckBox IsChecked="{Binding IsWindowsTempSelected}" AutomationProperties.Name="Temporäre Dateien von Windows">
+              <StackPanel>
+                <TextBlock Classes="strong" Text="Temporäre Dateien von Windows" />
+                <TextBlock Classes="small" Text="Reste von Diensten und Installationen, älter als 24 Stunden" />
+              </StackPanel>
+            </CheckBox>
+          </Border>
+          <Border Classes="row">
+            <CheckBox IsChecked="{Binding AreWindowsCrashReportsSelected}" AutomationProperties.Name="Absturzberichte von Windows">
+              <StackPanel>
+                <TextBlock Classes="strong" Text="Absturzberichte von Windows" />
+                <TextBlock Classes="small" Text="Speicherabbilder nach Bluescreens und Protokolle abgestürzter Dienste, älter als 24 Stunden" />
               </StackPanel>
             </CheckBox>
           </Border>
