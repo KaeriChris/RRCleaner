@@ -27,8 +27,11 @@ public enum BackupProblem
     /// <summary>Windows does not allow reading or changing something.</summary>
     Refused,
 
-    /// <summary>Something changed while it was read.</summary>
+    /// <summary>The data changed while it was read, for example because the browser ran for a moment.</summary>
     Changed,
+
+    /// <summary>Windows cannot encrypt for this user.</summary>
+    CannotEncrypt,
 
     DiskFull,
 
@@ -37,6 +40,9 @@ public enum BackupProblem
 
     /// <summary>The backup file cannot be opened.</summary>
     CannotRead,
+
+    /// <summary>The file is not the backup any more that the user has confirmed.</summary>
+    OtherBackup,
 
     /// <summary>The file is no backup, or one of a newer version of this program.</summary>
     UnknownFormat,

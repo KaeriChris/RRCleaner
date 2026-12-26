@@ -38,7 +38,7 @@
         <Border Classes="notice">
           <StackPanel Spacing="6">
             <TextBlock Classes="strong" Text="Nur für diesen PC und dein Windows-Konto" />
-            <TextBlock Text="Die Datei ist verschlüsselt, und nur dein Konto auf diesem Windows kann sie öffnen. Nach einer Neuinstallation von Windows oder auf einem anderen PC ist sie nutzlos. Bewahre sie trotzdem gut auf und gib sie nicht weiter, denn sie enthält deine Logins." />
+            <TextBlock Text="Die Datei ist verschlüsselt, und nur dein Konto auf diesem Windows kann sie öffnen. Nach einer Neuinstallation von Windows oder auf einem anderen PC ist sie nutzlos. Das kann auch passieren, wenn dein Windows-Kennwort von außen zurückgesetzt wird, statt dass du es selbst änderst. Bewahre sie trotzdem gut auf und gib sie nicht weiter, denn sie enthält deine Logins." />
           </StackPanel>
         </Border>
 

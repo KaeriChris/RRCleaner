@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using RRCleaner.Core.Backups;
 using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cleaning;
@@ -188,6 +189,59 @@ public sealed class BrowserBackupsTests : IDisposable
         Assert.Empty(Directory.GetFiles(_folder.PathOf("Backups")));
     }
 
+    [Theory]
+    [InlineData("content")]
+    [InlineData("new file")]
+    [InlineData("gone")]
+    public void Browser_that_ran_for_a_moment_spoils_the_backup(string change)
+    {
+        AddProfile();
+        var cookies = _folder.PathOf($@"{Root}\Default\Network\Cookies");
+        var reports = 0;
+        var progress = new ActionProgress(_ =>
+        {
+            // The first file, the cookies, is copied and closed by now.
+            if (++reports != 2)
+            {
+                return;
+            }
+
+            switch (change)
+            {
+                case "content":
+                    // The same size
+                    File.WriteAllText(cookies, Secret.ToUpperInvariant());
+                    break;
+                case "new file":
+                    _folder.AddFile($@"{Root}\Default\a", "x");
+                    break;
+                default:
+                    File.Delete(_folder.PathOf($@"{Root}\Last Version"));
+                    break;
+            }
+        });
+
+        var result = CreateBackups().Create(Browser.Chrome, _folder.PathOf("Backups"), progress, Token);
+
+        Assert.Equal(new BackupResult(null, BackupProblem.Changed), result);
+        Assert.Empty(Directory.GetFiles(_folder.PathOf("Backups")));
+    }
+
+    [Fact]
+    public void Failed_encryption_is_reported() => Assert.Equal(
+        BackupProblem.CannotEncrypt, BrowserBackups.Run(() => throw new CryptographicException()));
+
+    [Fact]
+    public void Another_backup_than_the_confirmed_one_is_refused()
+    {
+        AddProfile();
+        var backup = Create();
+        var info = BrowserBackups.ReadInfo(backup, out _)!;
+
+        Assert.Equal(
+            BackupProblem.OtherBackup, CreateBackups().Restore(backup, info with { FileCount = 1 }, null, Token));
+    }
+
     [Fact]
     public void Browser_that_starts_while_unpacking_keeps_its_data()
     {
@@ -262,10 +316,39 @@ public sealed class BrowserBackupsTests : IDisposable
 
         Assert.Equal(
             BackupProblem.Interrupted, backups.Restore(backup, BrowserBackups.ReadInfo(backup, out _)!, null, Token));
-        Assert.Equal(before, Read(Previous));
+        AssertOnlyWayBack(before);
+    }
 
-        Assert.Null(CreateBackups().Undo(Browser.Chrome));
-        Assert.Equal(before, Read(Root));
+    [Fact]
+    public void Interrupted_undo_can_be_repeated()
+    {
+        AddProfile();
+        var backup = Create();
+        File.WriteAllText(_folder.PathOf($@"{Root}\Default\Preferences"), "current");
+        var before = Read(Root);
+        Assert.Null(Restore(backup));
+        var backups = CreateBackups(name =>
+        {
+            if (name == "User Data")
+            {
+                _folder.AddFile($@"{Root}\Local State", "new");
+            }
+        });
+
+        Assert.Equal(BackupProblem.Interrupted, backups.Undo(Browser.Chrome));
+        AssertOnlyWayBack(before);
+    }
+
+    [Fact]
+    public void Browser_that_starts_after_an_interruption_does_not_endanger_the_only_copy()
+    {
+        AddProfile();
+        var before = Read(Root);
+        Directory.Move(_folder.PathOf(Root), _folder.PathOf(Previous));
+        _folder.AddFile($@"{Remnant}\Local State", "unpacked");
+        _folder.AddFile($@"{Root}\Local State", "new");
+
+        AssertOnlyWayBack(before);
     }
 
     [Fact]
@@ -332,10 +415,34 @@ public sealed class BrowserBackupsTests : IDisposable
         Assert.Equal(BackupProblem.Excluded, CreateBackups().RemoveRemains(Browser.Chrome, [exclusion]));
         Assert.True(File.Exists(_folder.PathOf($@"{Previous}\Default\Preferences")));
 
-        Assert.Equal(BackupProblem.Incomplete, CreateBackups().RemoveRemains(Browser.Chrome, []));
+        AssertRestIsUseless();
         Assert.True(File.Exists(outside));
-        Assert.True(Directory.Exists(_folder.PathOf($@"{Previous}\Default\link")));
-        Assert.True(File.Exists(_folder.PathOf($@"{Root}\Default\Preferences")));
+        Assert.True(Directory.Exists(_folder.PathOf($@"{Remnant}\Default\link")));
+    }
+
+    [Fact]
+    public void Write_protected_files_stay_but_cannot_be_brought_back()
+    {
+        AddProfile();
+        Assert.Null(Restore(Create()));
+        File.SetAttributes(_folder.PathOf($@"{Previous}\Default\Preferences"), FileAttributes.ReadOnly);
+
+        AssertRestIsUseless();
+        Assert.Equal([@"Default", @"Default\Preferences={}"], Read(Remnant));
+    }
+
+    [Fact]
+    public void Nothing_is_removed_while_something_is_open()
+    {
+        AddProfile();
+        Assert.Null(Restore(Create()));
+        var before = _folder.List().ToList();
+        using (File.OpenRead(_folder.PathOf($@"{Previous}\Default\Preferences")))
+        {
+            Assert.Equal(BackupProblem.InUse, CreateBackups().RemoveRemains(Browser.Chrome, []));
+        }
+
+        Assert.Equal(before, _folder.List());
     }
 
     [Theory]
@@ -480,6 +587,29 @@ public sealed class BrowserBackupsTests : IDisposable
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private UserFolders Folders => new(_folder.PathOf("Local"), _folder.PathOf("Roaming"));
+
+    /// <summary>After an interruption, the previous state can only be brought back.</summary>
+    private void AssertOnlyWayBack(List<string> previous)
+    {
+        Assert.True(CreateBackups().FindRemains(Browser.Chrome).IsInterrupted);
+        Assert.Equal(BackupProblem.Interrupted, CreateBackups().RemoveRemains(Browser.Chrome, []));
+        Assert.Equal(previous, Read(Previous));
+
+        Assert.Null(CreateBackups().Undo(Browser.Chrome));
+        Assert.Equal(previous, Read(Root));
+        Assert.Equal(new BackupRemains(false, false, true), CreateBackups().FindRemains(Browser.Chrome));
+    }
+
+    /// <summary>Removes the previous state, of which something stays.</summary>
+    private void AssertRestIsUseless()
+    {
+        var current = Read(Root);
+        Assert.Equal(BackupProblem.Incomplete, CreateBackups().RemoveRemains(Browser.Chrome, []));
+
+        Assert.Equal(new BackupRemains(false, true, true), CreateBackups().FindRemains(Browser.Chrome));
+        Assert.Equal(BackupProblem.Missing, CreateBackups().Undo(Browser.Chrome));
+        Assert.Equal(current, Read(Root));
+    }
 
     private static bool IsInLocal(string path) => path.StartsWith("Local", StringComparison.Ordinal);
 

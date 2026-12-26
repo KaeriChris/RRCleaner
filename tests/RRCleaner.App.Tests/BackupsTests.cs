@@ -69,15 +69,19 @@ public class BackupsTests
         Assert.False(page.HasRemains);
     });
 
-    [Fact]
-    public Task After_an_interruption_only_the_way_back_is_offered() => TestApp.RunAsync(() =>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public Task After_an_interruption_only_the_way_back_is_offered(bool hasRemnant, bool hasCurrent) => TestApp.RunAsync(() =>
     {
-        _computer.Remains[Browser.Chrome] = new BackupRemains(true, true, false);
+        _computer.Remains[Browser.Chrome] = new BackupRemains(true, hasRemnant, hasCurrent);
 
         var row = Assert.Single(Open(out _).Remains);
 
         Assert.True(row.CanUndo);
         Assert.False(row.CanRemove);
+        Assert.StartsWith("Die Wiederherstellung wurde unterbrochen.", row.Text, StringComparison.Ordinal);
         return Task.CompletedTask;
     });
 

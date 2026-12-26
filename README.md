@@ -9,7 +9,7 @@ Du darfst RRCleaner kostenlos nutzen.
 - **Aufräumen:** löscht Temp-Dateien, Absturzberichte, Browser-Caches und auf Wunsch den Inhalt des Papierkorbs.
 - **Windows:** löscht auch Temp-Dateien, Absturzberichte und alte Update-Dateien von Windows. Dafür fragt Windows nach Adminrechten. Sie gehen nur an ein kleines Hilfsprogramm, das sich danach beendet. Lehnst du ab, bleibt nur dieser Teil stehen.
 - **Browserdaten:** zeigt, welche Websites Cookies gespeichert haben, und löscht die Cookies der angehakten. Alle anderen bleiben.
-- **Browser sichern:** speichert einen ganzen Browser mit allen Profilen verschlüsselt in einer Datei und stellt diesen Stand später wieder her. Das geht nur auf demselben PC mit demselben Windows-Konto. Nach einer Neuinstallation von Windows ist die Datei nutzlos.
+- **Browser sichern:** speichert einen ganzen Browser mit allen Profilen verschlüsselt in einer Datei und stellt diesen Stand später wieder her. Das geht nur auf demselben PC mit demselben Windows-Konto. Nach einer Neuinstallation von Windows ist die Datei nutzlos, und nach einem von außen zurückgesetzten Windows-Kennwort unter Umständen auch.
 - **Vorschau:** Gelöscht wird nur, was du vorher gesehen und bestätigt hast. Danach steht dort, was stehen blieb und warum.
 - **Ausnahmen:** Ordner, Dateien und Websites, die immer bleiben sollen.
 

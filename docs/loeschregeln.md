@@ -199,9 +199,9 @@ Der Benutzer kann alle Daten eines Browsers in einer Datei sichern und später z
 
 **G2. Nur in der Oberfläche.** Wie bei D1 fasst der Helfer Browserdaten nie an. Mit Adminrechten gibt es weder Sicherung noch Wiederherstellung.
 
-**G3. Browser ganz beendet.** Geprüft wird vor dem Sichern und danach noch einmal, beim Wiederherstellen vor dem Entpacken und direkt vor dem Austausch. Beim Lesen bleibt jede Datei gegen Änderungen gesperrt.
+**G3. Browser ganz beendet.** Geprüft wird vor dem Sichern und danach noch einmal, beim Wiederherstellen vor dem Entpacken und direkt vor dem Austausch. Beim Lesen bleibt jede Datei gegen Änderungen gesperrt. Nach dem Kopieren werden Namen, Größe, Datei-ID und Zeiten aller Dateien mit dem Stand davor verglichen. Weicht etwas ab, gibt es keine Sicherung, denn der Browser kann dazwischen kurz gelaufen sein.
 
-**G4. Verschlüsselt.** Die Sicherung ist mit AES-256-GCM verschlüsselt, jede mit einem neuen zufälligen Schlüssel. Diesen verschlüsselt Windows für das Benutzerkonto ([DPAPI](https://learn.microsoft.com/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)). Unverschlüsselt steht in der Datei nur ihre Formatkennung. RRCleaner liest die Inhalte zum Kopieren, wertet sie aber nicht aus, außer der Versionsnummer des Browsers und den Pfadangaben in `profiles.ini`. Die Oberfläche sagt, dass die Datei nach einer Neuinstallation und auf anderen PCs nutzlos ist. Restrisiko: Ein Programm, das mit den Rechten des Benutzers läuft, kann die Sicherung öffnen. Es käme aber genauso an die echten Browserdaten.
+**G4. Verschlüsselt.** Die Sicherung ist mit AES-256-GCM verschlüsselt, jede mit einem neuen zufälligen Schlüssel. Diesen verschlüsselt Windows für das Benutzerkonto ([DPAPI](https://learn.microsoft.com/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)). Unverschlüsselt steht in der Datei nur ihre Formatkennung. RRCleaner liest die Inhalte zum Kopieren, wertet sie aber nicht aus, außer der Versionsnummer des Browsers und den Pfadangaben in `profiles.ini`. Die Oberfläche sagt, dass die Datei nach einer Neuinstallation und auf anderen PCs nutzlos ist und dass auch ein von außen zurückgesetztes Windows-Kennwort sie unbrauchbar machen kann. Restrisiko: Ein Programm, das mit den Rechten des Benutzers läuft, kann die Sicherung öffnen. Es käme aber genauso an die echten Browserdaten.
 
 **G5. Ganz oder gar nicht sichern.** Ausgelassen werden nur Ordner, die der Browser selbst neu anlegt. Sie stehen mit Namen fest im Code und gelten nur direkt im Browserordner und in seinen Unterordnern der ersten Ebene. Lässt sich etwas anderes nicht lesen oder ist es eine Umleitung, gibt es keine Sicherung. Eine vorhandene Datei wird nie überschrieben. Nach dem Schreiben wird die Sicherung ganz gelesen und geprüft. Scheitert etwas, löscht RRCleaner die eben selbst angelegte Datei wieder. Nur dafür ist `File.Delete` erlaubt.
 
@@ -209,11 +209,11 @@ Der Benutzer kann alle Daten eines Browsers in einer Datei sichern und später z
 
 1. Die Sicherung wird in einen neuen Ordner neben dem Browserordner entpackt (`….rrcleaner-rest`). Jeder Name ist genau ein Bestandteil (B2), bestehende Dateien werden nie überschrieben. Erst wenn alles entpackt und geprüft ist, geht es weiter. Bis dahin bleiben die Browserdaten unberührt.
 2. Der Browserordner wird umbenannt (`….rrcleaner-vorher`), dann bekommt der neue Ordner seinen Namen. Umbenannt wird über Handles und nie über einen vorhandenen Ordner.
-3. Scheitert der zweite Schritt, kommt der alte Ordner zurück. Gelingt auch das nicht, liegt der alte Stand vollständig in `….rrcleaner-vorher`, und die Oberfläche bietet an, ihn zurückzuholen.
+3. Scheitert der zweite Schritt, kommt der alte Ordner zurück. Gelingt auch das nicht, liegt der alte Stand vollständig in `….rrcleaner-vorher`, und die Oberfläche bietet nur an, ihn zurückzuholen. `….rrcleaner-rest` bleibt dann ebenfalls liegen: Beide Ordner zugleich gibt es nur nach einer Unterbrechung, und daran erkennt RRCleaner sie.
 
 Abgelehnt wird die Wiederherstellung, wenn der Browser zuletzt in einer älteren Version lief als bei der Sicherung, der Platz nicht reicht oder noch ein vorheriger Stand da ist.
 
-**G7. Vorherigen Stand nur auf Wunsch löschen.** RRCleaner löscht ihn nie von selbst. Fest erlaubt sind nur die beiden Ordner mit den Namen aus G6 direkt neben dem Browserordner, nie dieser selbst. A2 und B5 gelten in ihnen nicht, weil der Benutzer den ganzen Stand löscht. Umleitungen und schreibgeschützte Dateien darin bleiben stehen und werden gemeldet. Fehlt der Browserordner, ist der vorherige Stand die einzige Kopie und bleibt. Holt der Benutzer den vorherigen Stand zurück, wird der wiederhergestellte danach gelöscht. Die Oberfläche sagt das vorher.
+**G7. Vorherigen Stand nur auf Wunsch löschen.** RRCleaner löscht ihn nie von selbst. Fest erlaubt sind nur die beiden Ordner mit den Namen aus G6 direkt neben dem Browserordner, nie dieser selbst. A2 und B5 gelten in ihnen nicht, weil der Benutzer den ganzen Stand löscht. Vor dem Löschen bekommt `….rrcleaner-vorher` den Namen `….rrcleaner-rest`. Scheitert das, wird nichts gelöscht. Was danach übrig bleibt, gilt als Rest und lässt sich nicht mehr zurückholen, damit nie ein halber Stand zum Profil wird. Umleitungen und schreibgeschützte Dateien darin bleiben stehen und werden gemeldet. Nach einer Unterbrechung ist der vorherige Stand die einzige Kopie und bleibt, auch wenn der Browser inzwischen einen neuen Ordner angelegt hat. Als unterbrochen gilt, wenn neben dem vorherigen Stand der Browserordner fehlt oder ein Rest liegt. Holt der Benutzer den vorherigen Stand zurück, wird der wiederhergestellte danach gelöscht. Die Oberfläche sagt das vorher.
 
 **G8. Ausnahmen.** Beim Wiederherstellen gelten die Ausnahmen des Benutzers nicht, weil der ganze Browser ersetzt wird. Die Oberfläche weist darauf hin. Beim Löschen des vorherigen Stands gelten Ausnahmen für Ordner und Dateien, die darin liegen oder ihn enthalten.
 
@@ -278,10 +278,10 @@ Die Tests laufen in einem eigens angelegten Testordner, nie gegen echte Ziele. S
 | T53 | Jeder Browser: sichern, Daten ändern, wiederherstellen | Inhalt, leere Ordner und Schreibzeiten wie vorher, der geänderte Stand liegt daneben | G5, G6 |
 | T54 | Testwerte, Dateinamen und Browsername in der Sicherung suchen | Kein Treffer | G4 |
 | T55 | Sicherung gekürzt, verlängert oder an einer Stelle verändert | Browserdaten unverändert, kein Rest | G4, G6 |
-| T56 | Browser läuft vorher oder startet währenddessen, eine Datei ist geöffnet | Keine Sicherung, Browserdaten unverändert | G3, G5 |
-| T57 | Fehler vor jeder der beiden Umbenennungen; Browser legt dazwischen einen neuen Ordner an; Abbruch des Programms dazwischen | Alter Stand ist wieder da oder lässt sich zurückholen | G6 |
+| T56 | Browser läuft vorher oder startet währenddessen, eine Datei ist geöffnet oder ändert sich nach dem Kopieren | Keine Sicherung, Browserdaten unverändert | G3, G5 |
+| T57 | Fehler vor jeder der beiden Umbenennungen; Browser legt dazwischen einen neuen Ordner an; Abbruch des Programms dazwischen | Alter Stand ist wieder da oder lässt sich zurückholen, aber nicht löschen | G6 |
 | T58 | Vorherigen Stand zurückholen; wiederherstellen, obwohl noch einer da ist | Genau wie vorher; abgelehnt | G6, G7 |
-| T59 | Vorherigen Stand löschen, darin eine Junction oder ein Ordner aus den Ausnahmen | Ziel der Junction bleibt; nichts gelöscht | G7, G8, B3 |
+| T59 | Vorherigen Stand löschen, darin eine Junction, eine schreibgeschützte Datei oder ein Ordner aus den Ausnahmen | Ziel der Junction und jetziger Stand bleiben, der übrige Teil lässt sich nicht zurückholen; nichts gelöscht | G7, G8, B3 |
 | T60 | Browser ist älter als die Sicherung | Abgelehnt | G6 |
 | T61 | Abbruch beim Sichern und beim Entpacken | Kein Rest, nichts verändert | G5, G6 |
 | T62 | Echtes Testprofil aller sieben Browser sichern, ändern, wiederherstellen und starten | Browser hat den gesicherten Stand | G6 |

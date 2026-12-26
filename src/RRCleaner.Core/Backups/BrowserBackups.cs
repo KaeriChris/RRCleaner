@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json;
+using RRCleaner.Core.Analysis;
 using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cleaning;
 using RRCleaner.Core.Exclusions;
@@ -70,10 +72,9 @@ public sealed class BrowserBackups
                     throw new BackupException(BackupProblem.CannotWrite);
                 }
 
-                var size = new FolderCounter(cancellationToken);
-                size.Add(root, 0);
+                var before = FolderSnapshot.Take(root, cancellationToken);
                 var info = new BackupInfo(
-                    browser, DateTime.UtcNow, ReadVersion(browser, root), size.FileCount, size.SizeInBytes);
+                    browser, DateTime.UtcNow, ReadVersion(browser, root), before.FileCount, before.SizeInBytes);
 
                 // Copying is about one half, checking the other.
                 using (var file = CreateFile(browser, folder, out path))
@@ -89,9 +90,19 @@ public sealed class BrowserBackups
                     {
                         throw new BackupException(IsDiskFull(error) ? BackupProblem.DiskFull : BackupProblem.CannotWrite, error);
                     }
+                    catch (Win32Exception error) when (WindowsErrors.ToReason(error) == SkipReason.Missing)
+                    {
+                        throw new BackupException(BackupProblem.Changed, error);
+                    }
                 }
 
+                // The browser may have run for a moment. Files from before and after that would not fit together.
                 CheckClosed(browser);
+                if (!FolderSnapshot.Take(root, cancellationToken).Equals(before))
+                {
+                    throw new BackupException(BackupProblem.Changed);
+                }
+
                 using var source = OpenBackup(path);
                 using var reader = new BackupReader(source);
                 reader.Visit(new BackupChecker(
@@ -141,7 +152,7 @@ public sealed class BrowserBackups
         var info = reader.Info;
         if (info != expected)
         {
-            throw new BackupException(BackupProblem.Changed);
+            throw new BackupException(BackupProblem.OtherBackup);
         }
 
         CheckClosed(info.Browser);
@@ -186,7 +197,12 @@ public sealed class BrowserBackups
         }
         catch
         {
-            place.Remove(place.RemnantName);
+            // Both together show that the restoration was interrupted. Then the way back has to stay the only one.
+            if (!place.Exists(place.PreviousName))
+            {
+                place.Remove(place.RemnantName);
+            }
+
             throw;
         }
     });
@@ -228,21 +244,23 @@ public sealed class BrowserBackups
             throw new BackupException(BackupProblem.Excluded);
         }
 
-        // Without this check, an interrupted restoration would lose the only copy.
-        if (place.Exists(place.PreviousName) && !place.Exists(place.Name))
+        if (place.Exists(place.PreviousName))
         {
-            throw new BackupException(BackupProblem.Interrupted);
+            // After an interruption, this is the only copy, even if the browser has started anew since.
+            if (new BackupRemains(true, place.Exists(place.RemnantName), place.Exists(place.Name)).IsInterrupted)
+            {
+                throw new BackupException(BackupProblem.Interrupted);
+            }
+
+            // Under the new name, nobody can bring it back when only a part of it is left.
+            Rename(place, place.PreviousName, place.RemnantName);
         }
 
         RemoveRemnant(place);
-        if (!place.Remove(place.PreviousName))
-        {
-            throw new BackupException(BackupProblem.Incomplete);
-        }
     });
 
     /// <summary>Translates everything that can go wrong with files. Messages could name websites (rule D4).</summary>
-    private static BackupProblem? Run(Action action)
+    internal static BackupProblem? Run(Action action)
     {
         try
         {
@@ -256,6 +274,10 @@ public sealed class BrowserBackups
         catch (OperationCanceledException)
         {
             return BackupProblem.Cancelled;
+        }
+        catch (CryptographicException)
+        {
+            return BackupProblem.CannotEncrypt;
         }
         catch (Win32Exception error)
         {
@@ -488,4 +510,11 @@ public sealed record BackupResult(string? Path, BackupProblem? Problem, bool May
 /// <param name="HasPrevious">The state from before the last restoration.</param>
 /// <param name="HasRemnant">Something unfinished that is no longer needed.</param>
 /// <param name="HasCurrent">False if the browser has no data, for example after an interruption.</param>
-public sealed record BackupRemains(bool HasPrevious, bool HasRemnant, bool HasCurrent);
+public sealed record BackupRemains(bool HasPrevious, bool HasRemnant, bool HasCurrent)
+{
+    /// <summary>
+    /// A restoration stopped between its two last steps. The previous state is then the only copy, and what the browser
+    /// has now is missing or newly created.
+    /// </summary>
+    public bool IsInterrupted => HasPrevious && (HasRemnant || !HasCurrent);
+}

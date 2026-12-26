@@ -296,16 +296,16 @@ internal sealed class BackupRemainsRow : ViewModel
 
     public string Name { get; }
 
-    public string Text => (_remains.HasPrevious, _remains.HasCurrent) switch
+    public string Text => (_remains.HasPrevious, _remains.IsInterrupted) switch
     {
-        (true, true) => "So war der Browser vor der Wiederherstellung, samt Logins. Kommt dieser Stand zurück, ist alles weg, was seitdem im Browser dazukam.",
-        (true, false) => "Die Wiederherstellung wurde unterbrochen. Starte den Browser noch nicht, sondern hole zuerst den vorherigen Stand zurück.",
+        (true, false) => "So war der Browser vor der Wiederherstellung, samt Logins. Kommt dieser Stand zurück, ist alles weg, was seitdem im Browser dazukam.",
+        (true, true) => "Die Wiederherstellung wurde unterbrochen. Deine Browserdaten liegen nur noch hier. Lass den Browser geschlossen und hole sie zurück. Was er seit der Unterbrechung neu angelegt hat, geht dabei verloren.",
         _ => "Hier liegt ein unfertiger Rest einer Wiederherstellung. Er wird nicht mehr gebraucht.",
     };
 
     public bool CanUndo => _remains.HasPrevious && !IsAsking;
 
-    public bool CanRemove => (_remains.HasCurrent || !_remains.HasPrevious) && !IsAsking;
+    public bool CanRemove => !_remains.IsInterrupted && !IsAsking;
 
     /// <summary>The user has to confirm the deletion.</summary>
     public bool IsAsking

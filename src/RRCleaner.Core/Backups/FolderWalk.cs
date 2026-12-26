@@ -1,3 +1,4 @@
+using RRCleaner.Core.Analysis;
 using RRCleaner.Core.Windows;
 
 namespace RRCleaner.Core.Backups;
@@ -39,31 +40,58 @@ internal abstract class FolderWalk(CancellationToken cancellationToken)
     }
 }
 
-internal sealed class FolderCounter(CancellationToken cancellationToken) : FolderWalk(cancellationToken)
+/// <summary>The state of all folders and files that belong in a backup. Two are equal if nothing has changed.</summary>
+internal sealed class FolderSnapshot : FolderWalk, IEquatable<FolderSnapshot>
 {
+    private readonly List<Item> _items = [];
+
+    private FolderSnapshot(CancellationToken cancellationToken)
+        : base(cancellationToken)
+    {
+    }
+
     public int FileCount { get; private set; }
 
     public long SizeInBytes { get; private set; }
 
-    public void Add(OpenItem folder, int depth)
+    public static FolderSnapshot Take(OpenItem folder, CancellationToken cancellationToken)
+    {
+        var snapshot = new FolderSnapshot(cancellationToken);
+        snapshot.Add(folder, 0);
+        return snapshot;
+    }
+
+    public bool Equals(FolderSnapshot? other) => other is not null && _items.SequenceEqual(other._items);
+
+    public override bool Equals(object? obj) => Equals(obj as FolderSnapshot);
+
+    public override int GetHashCode() => HashCode.Combine(FileCount, SizeInBytes);
+
+    private void Add(OpenItem folder, int depth)
     {
         foreach (var entry in List(folder, depth))
         {
             CancellationToken.ThrowIfCancellationRequested();
             if (entry.IsDirectory)
             {
+                // Its times also change with folders that are left out, so only the folder itself counts.
                 using var child = OpenFolder(folder, entry.Name);
+                _items.Add(new Item(depth, entry.Name, 0, new ItemVersion(child.ReadEntry(out _).Version.FileId, 0, 0)));
                 Add(child, depth + 1);
             }
             else
             {
                 // The size in the list of the folder can be outdated.
                 using var file = folder.OpenForReading(entry.Name);
+                var current = file.ReadEntry(out _);
+                _items.Add(new Item(depth, entry.Name, current.Size, current.Version));
                 FileCount++;
-                SizeInBytes += file.ReadEntry(out _).Size;
+                SizeInBytes += current.Size;
             }
         }
     }
+
+    private readonly record struct Item(int Depth, string Name, long Size, ItemVersion Version);
 }
 
 internal sealed class FolderCopier(BackupWriter writer, Steps steps, CancellationToken cancellationToken)

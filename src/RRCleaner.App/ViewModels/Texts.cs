@@ -77,14 +77,18 @@ internal static class Texts
             "Windows hat für den nächsten Neustart etwas vorgemerkt. Starte den PC neu und versuche es noch einmal.",
         BackupProblem.InUse =>
             "Ein anderes Programm benutzt gerade Browserdaten. Warte kurz und versuche es noch einmal.",
-        BackupProblem.Changed => "Die Sicherungsdatei hat sich inzwischen verändert. Öffne sie noch einmal.",
+        BackupProblem.OtherBackup => "Die Sicherungsdatei hat sich inzwischen verändert. Öffne sie noch einmal.",
+        BackupProblem.Changed =>
+            "Die Browserdaten haben sich währenddessen verändert. Lass den Browser geschlossen und versuche es noch einmal.",
+        BackupProblem.CannotEncrypt =>
+            "Windows kann die Sicherung gerade nicht verschlüsseln. Melde dich bei Windows ab und wieder an und versuche es noch einmal.",
         BackupProblem.DiskFull => "Der Speicherplatz reicht nicht.",
         BackupProblem.CannotWrite =>
             "In diesen Ordner lässt sich die Datei nicht schreiben. Wähle einen anderen. Auf USB-Sticks mit FAT32 passen nur Dateien bis 4 GB.",
         BackupProblem.CannotRead => "Die Datei lässt sich nicht öffnen.",
         BackupProblem.UnknownFormat => "Das ist keine Sicherung, oder sie stammt aus einer neueren Version von RRCleaner.",
         BackupProblem.OtherUser =>
-            "Windows kann die Sicherung nicht entschlüsseln. Sie stammt von einem anderen PC, einem anderen Windows-Konto oder aus der Zeit vor einer Neuinstallation, oder sie ist beschädigt.",
+            "Windows kann die Sicherung nicht entschlüsseln. Sie stammt von einem anderen PC, einem anderen Windows-Konto oder aus der Zeit vor einer Neuinstallation, dein Windows-Kennwort wurde von außen zurückgesetzt, oder die Datei ist beschädigt.",
         BackupProblem.Damaged => "Die Sicherung ist beschädigt oder unvollständig. Der Browser ist unverändert.",
         BackupProblem.OlderBrowser =>
             "Die Sicherung stammt aus einer neueren Version des Browsers. Aktualisiere ihn, starte ihn einmal und schließe ihn wieder.",
