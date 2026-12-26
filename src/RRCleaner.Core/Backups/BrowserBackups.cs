@@ -218,16 +218,24 @@ public sealed class BrowserBackups
             throw new BackupException(BackupProblem.Missing);
         }
 
-        RemoveRemnant(place);
-
         // It is missing if a restoration was interrupted between its two last steps.
         var hasRoot = place.Exists(place.Name);
-        if (hasRoot)
+        var wasInterrupted = new BackupRemains(true, place.Exists(place.RemnantName), hasRoot).IsInterrupted;
+        try
         {
-            Rename(place, place.Name, place.RemnantName);
-        }
+            if (hasRoot)
+            {
+                RemoveRemnant(place);
+                Rename(place, place.Name, place.RemnantName);
+            }
 
-        MoveIn(place, place.PreviousName, takeBack: hasRoot ? place.RemnantName : null);
+            MoveIn(place, place.PreviousName, takeBack: hasRoot ? place.RemnantName : null);
+        }
+        catch when (wasInterrupted)
+        {
+            KeepInterrupted(place);
+            throw;
+        }
 
         // The previous state is back in any case. FindRemains tells if something is left.
         place.Remove(place.RemnantName);
@@ -298,6 +306,25 @@ public sealed class BrowserBackups
         if (!place.Remove(place.RemnantName))
         {
             throw new BackupException(BackupProblem.Incomplete);
+        }
+    }
+
+    /// <summary>
+    /// Makes sure that the previous state still counts as the only copy after a failure, even if the browser creates a
+    /// new folder. An empty remnant is enough for that.
+    /// </summary>
+    private static void KeepInterrupted(BrowserFolder place)
+    {
+        try
+        {
+            if (place.Exists(place.PreviousName) && !place.Exists(place.RemnantName))
+            {
+                place.Parent.CreateFolder(place.RemnantName).Dispose();
+            }
+        }
+        catch (Win32Exception)
+        {
+            // The first failure is the one to report.
         }
     }
 

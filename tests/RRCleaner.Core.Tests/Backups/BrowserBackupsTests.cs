@@ -368,6 +368,50 @@ public sealed class BrowserBackupsTests : IDisposable
         Assert.Equal(new BackupRemains(false, false, true), CreateBackups().FindRemains(Browser.Chrome));
     }
 
+    [Theory]
+    [InlineData(true, true, "User Data" + BrowserFolder.RemnantEnding)]
+    [InlineData(true, true, "User Data")]
+    [InlineData(false, true, "User Data")]
+    [InlineData(false, false, "User Data")]
+    public void Failed_undo_after_an_interruption_does_not_endanger_the_only_copy(
+        bool hasRoot, bool hasRemnant, string blocked)
+    {
+        AddProfile();
+        var before = Read(Root);
+        Directory.Move(_folder.PathOf(Root), _folder.PathOf(Previous));
+        if (hasRemnant)
+        {
+            _folder.AddFile($@"{Remnant}\Local State", "unpacked");
+        }
+
+        if (hasRoot)
+        {
+            _folder.AddFile($@"{Root}\Local State", "new");
+        }
+
+        var isFirst = true;
+        var backups = CreateBackups(name =>
+        {
+            if (name == blocked && isFirst)
+            {
+                isFirst = false;
+                throw new BackupException(BackupProblem.InUse);
+            }
+        });
+
+        Assert.Equal(BackupProblem.InUse, backups.Undo(Browser.Chrome));
+
+        Assert.Equal(new BackupRemains(true, true, hasRoot), backups.FindRemains(Browser.Chrome));
+        if (!hasRoot)
+        {
+            // The browser starts before the next attempt.
+            _folder.AddFile($@"{Root}\Local State", "new");
+        }
+
+        Assert.Equal(["Local State"], Directory.EnumerateFileSystemEntries(_folder.PathOf(Root)).Select(Path.GetFileName));
+        AssertOnlyWayBack(before);
+    }
+
     // T58
     [Fact]
     public void Undo_brings_the_former_state_back()

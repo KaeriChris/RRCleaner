@@ -210,6 +210,7 @@ Der Benutzer kann alle Daten eines Browsers in einer Datei sichern und später z
 1. Die Sicherung wird in einen neuen Ordner neben dem Browserordner entpackt (`….rrcleaner-rest`). Jeder Name ist genau ein Bestandteil (B2), bestehende Dateien werden nie überschrieben. Erst wenn alles entpackt und geprüft ist, geht es weiter. Bis dahin bleiben die Browserdaten unberührt.
 2. Der Browserordner wird umbenannt (`….rrcleaner-vorher`), dann bekommt der neue Ordner seinen Namen. Umbenannt wird über Handles und nie über einen vorhandenen Ordner.
 3. Scheitert der zweite Schritt, kommt der alte Ordner zurück. Gelingt auch das nicht, liegt der alte Stand vollständig in `….rrcleaner-vorher`, und die Oberfläche bietet nur an, ihn zurückzuholen. `….rrcleaner-rest` bleibt dann ebenfalls liegen: Beide Ordner zugleich gibt es nur nach einer Unterbrechung, und daran erkennt RRCleaner sie.
+4. Scheitert nach einer Unterbrechung auch das Zurückholen, bleibt dieses Zeichen erhalten. Fehlt der Browserordner, wird der Rest erst nach dem Zurückholen gelöscht. Ist der Browserordner da, muss der Rest vorher weg. Er wird dann bei einem Fehler als leerer Ordner neu angelegt. Bekanntes Restrisiko: Stürzt das Programm genau dazwischen ab oder lässt sich der leere Ordner nicht anlegen, fehlt das Zeichen, und der vorherige Stand lässt sich auch löschen.
 
 Abgelehnt wird die Wiederherstellung, wenn der Browser zuletzt in einer älteren Version lief als bei der Sicherung, der Platz nicht reicht oder noch ein vorheriger Stand da ist.
 
@@ -279,7 +280,7 @@ Die Tests laufen in einem eigens angelegten Testordner, nie gegen echte Ziele. S
 | T54 | Testwerte, Dateinamen und Browsername in der Sicherung suchen | Kein Treffer | G4 |
 | T55 | Sicherung gekürzt, verlängert oder an einer Stelle verändert | Browserdaten unverändert, kein Rest | G4, G6 |
 | T56 | Browser läuft vorher oder startet währenddessen, eine Datei ist geöffnet oder ändert sich nach dem Kopieren | Keine Sicherung, Browserdaten unverändert | G3, G5 |
-| T57 | Fehler vor jeder der beiden Umbenennungen; Browser legt dazwischen einen neuen Ordner an; Abbruch des Programms dazwischen | Alter Stand ist wieder da oder lässt sich zurückholen, aber nicht löschen | G6 |
+| T57 | Fehler vor jeder der beiden Umbenennungen; Browser legt dazwischen einen neuen Ordner an; Abbruch des Programms dazwischen; danach scheitert auch das Zurückholen | Alter Stand ist wieder da oder lässt sich zurückholen, aber nicht löschen | G6 |
 | T58 | Vorherigen Stand zurückholen; wiederherstellen, obwohl noch einer da ist | Genau wie vorher; abgelehnt | G6, G7 |
 | T59 | Vorherigen Stand löschen, darin eine Junction, eine schreibgeschützte Datei oder ein Ordner aus den Ausnahmen | Ziel der Junction und jetziger Stand bleiben, der übrige Teil lässt sich nicht zurückholen; nichts gelöscht | G7, G8, B3 |
 | T60 | Browser ist älter als die Sicherung | Abgelehnt | G6 |
