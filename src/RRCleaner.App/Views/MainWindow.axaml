@@ -25,6 +25,8 @@
                       Content="Aufräumen" />
               <Button Classes="menu" Classes.current="{Binding IsShowingBrowsers}" Command="{Binding ShowBrowsers}"
                       Content="Browserdaten" />
+              <Button Classes="menu" Classes.current="{Binding IsShowingBackups}" Command="{Binding ShowBackups}"
+                      Content="Browser sichern" />
               <Button Classes="menu" Classes.current="{Binding IsShowingExclusions}" Command="{Binding ShowExclusions}"
                       AutomationProperties.Name="Ausnahmen">
                 <DockPanel>
@@ -71,6 +73,7 @@
     <DataTemplate DataType="vm:AdministratorViewModel"><v:AdministratorView /></DataTemplate>
     <DataTemplate DataType="vm:PreviewViewModel"><v:PreviewView /></DataTemplate>
     <DataTemplate DataType="vm:CleaningViewModel"><v:CleaningView /></DataTemplate>
+    <DataTemplate DataType="vm:BackupsViewModel"><v:BackupsView /></DataTemplate>
     <DataTemplate DataType="vm:ExclusionsViewModel"><v:ExclusionsView /></DataTemplate>
   </Window.DataTemplates>
 </Window>
