@@ -17,6 +17,7 @@ internal static partial class DirectoryReader
     private const int OpenReparsePoint = 0x00200000; // Opens a redirection itself, not its destination.
     private const int FileBasicInfo = 0;
     private const int FileIdBothDirectoryInfo = 10;
+    private const int FileIdBothDirectoryRestartInfo = 11;
     private const int FileIdInfo = 18;
     private const int ErrorNoMoreFiles = 18;
 
@@ -75,9 +76,13 @@ internal static partial class DirectoryReader
     private static List<DirectoryEntry> Read(SafeFileHandle folder, string path, byte[] buffer)
     {
         var entries = new List<DirectoryEntry>();
-        while (GetFileInformationByHandleEx(folder, FileIdBothDirectoryInfo, buffer, buffer.Length))
+
+        // Windows remembers in the handle how far it was listed. Without the restart, a second list would be empty.
+        var infoClass = FileIdBothDirectoryRestartInfo;
+        while (GetFileInformationByHandleEx(folder, infoClass, buffer, buffer.Length))
         {
             AddEntries(buffer, entries);
+            infoClass = FileIdBothDirectoryInfo;
         }
 
         return Marshal.GetLastPInvokeError() == ErrorNoMoreFiles ? entries : throw LastError(path);

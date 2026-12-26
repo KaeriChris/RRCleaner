@@ -1,4 +1,5 @@
 using RRCleaner.Core.Analysis;
+using RRCleaner.Core.Backups;
 using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cleaning;
 using RRCleaner.Core.Cookies;
@@ -38,6 +39,23 @@ internal sealed class WindowsComputer : IComputer
     public CookieCleaningResult DeleteCookies(
         ProfileCookies preview, IReadOnlyCollection<string> sites, IReadOnlyCollection<Exclusion> exclusions) =>
         CookieCleaner.ForCurrentUser().Clean(preview, sites, exclusions);
+
+    public BackupRemains FindBackupRemains(Browser browser) => BrowserBackups.ForCurrentUser().FindRemains(browser);
+
+    public BackupResult CreateBackup(
+        Browser browser, string folder, IProgress<double> progress, CancellationToken cancellationToken) =>
+        BrowserBackups.ForCurrentUser().Create(browser, folder, progress, cancellationToken);
+
+    public BackupInfo? ReadBackup(string path, out BackupProblem? problem) => BrowserBackups.ReadInfo(path, out problem);
+
+    public BackupProblem? RestoreBackup(
+        string path, BackupInfo expected, IProgress<double> progress, CancellationToken cancellationToken) =>
+        BrowserBackups.ForCurrentUser().Restore(path, expected, progress, cancellationToken);
+
+    public BackupProblem? UndoRestore(Browser browser) => BrowserBackups.ForCurrentUser().Undo(browser);
+
+    public BackupProblem? RemoveBackupRemains(Browser browser, IReadOnlyCollection<Exclusion> exclusions) =>
+        BrowserBackups.ForCurrentUser().RemoveRemains(browser, exclusions);
 
     public IReadOnlyList<Exclusion> LoadExclusions() => _exclusions.Load();
 

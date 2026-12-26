@@ -1,0 +1,119 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:RRCleaner.App.ViewModels"
+             x:Class="RRCleaner.App.Views.BackupsView" x:DataType="vm:BackupsViewModel">
+  <Panel>
+
+    <StackPanel IsVisible="{Binding IsWorking}" VerticalAlignment="Center" Margin="44,32" Spacing="20">
+      <TextBlock Classes="h1" Text="Bitte warten" />
+      <ProgressBar Height="40" CornerRadius="8" Maximum="1" Value="{Binding Progress}" AutomationProperties.Name="Fortschritt" />
+      <TextBlock Classes="lead" Text="{Binding CurrentStep}" />
+      <Button MinHeight="48" Command="{Binding Cancel}" IsEnabled="{Binding CanCancel}" Content="Abbrechen" />
+    </StackPanel>
+
+    <ScrollViewer IsVisible="{Binding !IsWorking}">
+      <StackPanel Margin="44,32,44,40" Spacing="26">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="h1" Text="Browser sichern" />
+          <TextBlock Classes="lead" Text="Speichert den ganzen Browser in einer Datei: Cookies, Logins, Verlauf, Lesezeichen, Erweiterungen und Einstellungen aller Profile. Später kannst du genau diesen Stand zurückholen." />
+        </StackPanel>
+
+        <ItemsControl ItemsSource="{Binding Messages}" IsVisible="{Binding HasMessages}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:BackupMessage">
+              <Border Classes="pastel">
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="strong" Text="{Binding Title}" AutomationProperties.LiveSetting="Polite" />
+                  <TextBlock Text="{Binding Text}" />
+                  <TextBlock Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Border Classes="notice">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="strong" Text="Nur für diesen PC und dein Windows-Konto" />
+            <TextBlock Text="Die Datei ist verschlüsselt, und nur dein Konto auf diesem Windows kann sie öffnen. Nach einer Neuinstallation von Windows oder auf einem anderen PC ist sie nutzlos. Bewahre sie trotzdem gut auf und gib sie nicht weiter, denn sie enthält deine Logins." />
+          </StackPanel>
+        </Border>
+
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="Auto,Auto">
+            <TextBlock Classes="h2" Text="Sichern" />
+            <ToggleButton Grid.Column="1" Classes="info" Name="SaveInfo" AutomationProperties.Name="Mehr zum Sichern" />
+          </Grid>
+          <Border Classes="grey" IsVisible="{Binding #SaveInfo.IsChecked}">
+            <TextBlock Classes="small" Text="Schließe den Browser vorher ganz. Caches, Absturzberichte und nachladbare KI-Modelle sind nicht dabei, die legt der Browser neu an. Jeder Browser bekommt eine eigene Datei. RRCleaner liest sie nach dem Schreiben zur Kontrolle noch einmal ganz." />
+          </Border>
+          <TextBlock IsVisible="{Binding !HasBrowsers}" Text="{x:Static vm:Texts.NoBrowsers}" />
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel ItemSpacing="24" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:BackupRow">
+                <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Name}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Classes="primary" Click="OnSave" IsEnabled="{Binding CanSave}" Content="Ordner wählen und sichern" />
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="Auto,Auto">
+            <TextBlock Classes="h2" Text="Wiederherstellen" />
+            <ToggleButton Grid.Column="1" Classes="info" Name="RestoreInfo" AutomationProperties.Name="Mehr zum Wiederherstellen" />
+          </Grid>
+          <Border Classes="grey" IsVisible="{Binding #RestoreInfo.IsChecked}">
+            <TextBlock Classes="small" Text="Die Anmeldungen kommen mit den Cookies zurück. Manche Websites erneuern sie aber laufend oder beenden sie selbst, dort musst du dich neu anmelden. Ist der Browser mit einem Konto synchronisiert, kann er danach Änderungen aus dem Konto übernehmen. Deine Ausnahmen gelten beim Wiederherstellen nicht, weil der ganze Browser ersetzt wird." />
+          </Border>
+          <Button Click="OnOpen" IsVisible="{Binding !HasChosen}" Content="Sicherung öffnen" />
+          <Border Classes="pastel" IsVisible="{Binding HasChosen}">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="strong" Text="{Binding ChosenTitle}" />
+              <TextBlock Text="{Binding ChosenDetail}" />
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Classes="primary" Command="{Binding Restore}" Content="Wiederherstellen" />
+                <Button Command="{Binding Discard}" Content="Abbrechen" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="6" IsVisible="{Binding HasRemains}">
+          <TextBlock Classes="h2" Text="Vorheriger Stand" />
+          <ItemsControl ItemsSource="{Binding Remains}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:BackupRemainsRow">
+                <Border Classes="row">
+                  <StackPanel Spacing="8">
+                    <TextBlock Classes="strong" Text="{Binding Name}" />
+                    <TextBlock Classes="small" Text="{Binding Text}" />
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <Button Command="{Binding Undo}" IsVisible="{Binding CanUndo}" Content="Zurückholen" />
+                      <Button Command="{Binding AskRemove}" IsVisible="{Binding CanRemove}" Content="Löschen" />
+                    </StackPanel>
+                    <Border Classes="notice" IsVisible="{Binding IsAsking}">
+                      <StackPanel Spacing="10">
+                        <TextBlock Text="Vorherigen Stand endgültig löschen?" />
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                          <Button Classes="primary" Command="{Binding Remove}" Content="Endgültig löschen" />
+                          <Button Command="{Binding Keep}" Content="Behalten" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Panel>
+</UserControl>

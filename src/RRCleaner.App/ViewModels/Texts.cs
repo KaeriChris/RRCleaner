@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using RRCleaner.Core.Analysis;
+using RRCleaner.Core.Backups;
 using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cleaning;
 
@@ -56,6 +57,46 @@ internal static class Texts
 
     public static string Count(long count, string one, string many) =>
         $"{count.ToString("N0", German)} {(count == 1 ? one : many)}";
+
+    /// <summary>In local time.</summary>
+    /// <param name="time">In UTC.</param>
+    public static string Time(DateTime time) => time.ToLocalTime().ToString("d. MMMM yyyy 'um' HH:mm 'Uhr'", German);
+
+    /// <summary>Says why something with a backup did not work, and what helps.</summary>
+    public static string Describe(BackupProblem problem) => problem switch
+    {
+        BackupProblem.Cancelled => "Du hast abgebrochen. Es hat sich nichts geändert.",
+        BackupProblem.BrowserRunning =>
+            "Der Browser läuft noch. Schließe ihn ganz, auch im Hintergrund, und versuche es noch einmal.",
+        BackupProblem.Missing =>
+            "Es gibt keinen Datenordner des Browsers. Installiere ihn, starte ihn einmal und schließe ihn wieder.",
+        BackupProblem.Redirected =>
+            "In den Browserdaten liegt eine Umleitung in einen anderen Ordner. Der folgt RRCleaner aus Sicherheitsgründen nicht.",
+        BackupProblem.UnsupportedPlace => "Die Browserdaten liegen an einem Ort, an dem RRCleaner nichts ändert.",
+        BackupProblem.NeededForRestart =>
+            "Windows hat für den nächsten Neustart etwas vorgemerkt. Starte den PC neu und versuche es noch einmal.",
+        BackupProblem.InUse =>
+            "Ein anderes Programm benutzt gerade Browserdaten. Warte kurz und versuche es noch einmal.",
+        BackupProblem.Changed => "Die Sicherungsdatei hat sich inzwischen verändert. Öffne sie noch einmal.",
+        BackupProblem.DiskFull => "Der Speicherplatz reicht nicht.",
+        BackupProblem.CannotWrite =>
+            "In diesen Ordner lässt sich die Datei nicht schreiben. Wähle einen anderen. Auf USB-Sticks mit FAT32 passen nur Dateien bis 4 GB.",
+        BackupProblem.CannotRead => "Die Datei lässt sich nicht öffnen.",
+        BackupProblem.UnknownFormat => "Das ist keine Sicherung, oder sie stammt aus einer neueren Version von RRCleaner.",
+        BackupProblem.OtherUser =>
+            "Windows kann die Sicherung nicht entschlüsseln. Sie stammt von einem anderen PC, einem anderen Windows-Konto oder aus der Zeit vor einer Neuinstallation, oder sie ist beschädigt.",
+        BackupProblem.Damaged => "Die Sicherung ist beschädigt oder unvollständig. Der Browser ist unverändert.",
+        BackupProblem.OlderBrowser =>
+            "Die Sicherung stammt aus einer neueren Version des Browsers. Aktualisiere ihn, starte ihn einmal und schließe ihn wieder.",
+        BackupProblem.PreviousExists =>
+            "Vom letzten Mal liegt noch ein vorheriger Stand da. Hole ihn zurück oder lösche ihn, bevor du wieder etwas wiederherstellst.",
+        BackupProblem.Excluded => "Der Ordner steht in deinen Ausnahmen.",
+        BackupProblem.Interrupted =>
+            "Es wurde mittendrin unterbrochen, vielleicht weil der Browser gestartet ist. Es ist nichts verloren: Schließe den Browser und hole unten den vorherigen Stand zurück.",
+        BackupProblem.Incomplete =>
+            "Ein Teil ist schreibgeschützt, wird benutzt oder ist eine Umleitung. Er liegt im Ordner neben den Browserdaten mit „.rrcleaner“ im Namen.",
+        _ => "Windows gibt etwas davon nicht frei.",
+    };
 
     /// <summary>Says how many items stay and why.</summary>
     /// <param name="id">The ID of the analyzer.</param>

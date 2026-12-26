@@ -1,6 +1,6 @@
 # Löschregeln
 
-Diese Regeln gelten für jeden Code, der Dateien oder Ordner löscht, einzelne Browsereinträge entfernt oder Windows-Einstellungen ändert, in der Oberfläche und im Helfer mit Adminrechten. Ein Pull Request, der eine Regel verletzt, wird nicht gemergt. Ausnahmen werden zuerst hier geändert und brauchen eine Freigabe des Projektinhabers.
+Diese Regeln gelten für jeden Code, der Dateien oder Ordner löscht, einzelne Browsereinträge entfernt, Browserdaten sichert oder wiederherstellt oder Windows-Einstellungen ändert, in der Oberfläche und im Helfer mit Adminrechten. Ein Pull Request, der eine Regel verletzt, wird nicht gemergt. Ausnahmen werden zuerst hier geändert und brauchen eine Freigabe des Projektinhabers.
 
 Welche Ziele RRCleaner reinigt, steht nicht hier. Ein Ziel kommt nur dazu, wenn es alle Regeln einhält. Die Registry ist nur für die Windows-Schalter in Abschnitt E geöffnet. Sonst schreibt und löscht RRCleaner dort nichts.
 
@@ -13,7 +13,7 @@ Welche Ziele RRCleaner reinigt, steht nicht hier. Ein Ziel kommt nur dazu, wenn 
 
 **A1. Nur Erlaubtes.** Gelöscht wird nur, was fest im Code als Ziel steht: der Inhalt eines Zielordners oder eine einzelne Datei mit festem Namen. Alles andere ist verboten, auch wenn es in A2 oder A3 fehlt.
 
-**A2. Absolute Verbote.** Sie gelten samt Unterordnern, stehen fest im Code und gehen jeder Zielliste vor. Auch Einstellungen können sie nicht aufheben. Einzelne Einträge in Login-Dateien dürfen nur nach Abschnitt D entfernt werden. Was der Benutzer selbst in den Papierkorb gelegt hat, fällt nicht unter A2. Dafür gilt B12.
+**A2. Absolute Verbote.** Sie gelten samt Unterordnern, stehen fest im Code und gehen jeder Zielliste vor. Auch Einstellungen können sie nicht aufheben. Einzelne Einträge in Login-Dateien dürfen nur nach Abschnitt D entfernt werden. Ein durch eine Wiederherstellung ersetzter Browserstand darf nur nach G7 gelöscht werden. Was der Benutzer selbst in den Papierkorb gelegt hat, fällt nicht unter A2. Dafür gilt B12.
 
 | Bereich | Gesperrt |
 | --- | --- |
@@ -82,7 +82,7 @@ Für den Papierkorb gilt zusätzlich:
 
 **B14. Ausstehenden Neustart achten.** Installationen und Updates legen Dateien ab, die Windows erst beim nächsten Neustart verschiebt oder löscht. Sie stehen in `PendingFileRenameOperations` und `PendingFileRenameOperations2` unter `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager`. RRCleaner liest diese Werte nur. Alles, was dort als Quelle oder Ziel steht, bleibt in jedem Ziel stehen, bei Ordnern samt Inhalt. Geprüft wird beim Analysieren und erneut vor dem Löschen. Lassen sich die Werte nicht lesen oder zuordnen, bleibt das ganze Ziel stehen. Restrisiko: Merkt sich ein Installationsprogramm seine Dateien an anderer Stelle, erkennt RRCleaner das nicht. Dort schützt nur das Mindestalter.
 
-**Verbotene Aufrufe im Produktcode:** `File.Delete`, `Directory.Delete`, `FileInfo.Delete`, `DirectoryInfo.Delete`, `FileOptions.DeleteOnClose`, `DeleteFile`, `RemoveDirectory`, `SHFileOperation`, `IFileOperation`. .NET betritt bei `Directory.Delete` zwar keine Junctions, arbeitet aber [mit Pfaden](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Private.CoreLib/src/System/IO/FileSystem.Windows.cs) und verletzt damit B2. SQLite darf seine eigenen Begleitdateien verwalten. Die CI soll die Aufrufe ablehnen, zum Beispiel mit `Microsoft.CodeAnalysis.BannedApiAnalyzers`.
+**Verbotene Aufrufe im Produktcode** (Ausnahme: G5)**:** `File.Delete`, `Directory.Delete`, `FileInfo.Delete`, `DirectoryInfo.Delete`, `FileOptions.DeleteOnClose`, `DeleteFile`, `RemoveDirectory`, `SHFileOperation`, `IFileOperation`. .NET betritt bei `Directory.Delete` zwar keine Junctions, arbeitet aber [mit Pfaden](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Private.CoreLib/src/System/IO/FileSystem.Windows.cs) und verletzt damit B2. SQLite darf seine eigenen Begleitdateien verwalten. Die CI soll die Aufrufe ablehnen, zum Beispiel mit `Microsoft.CodeAnalysis.BannedApiAnalyzers`.
 
 ## C. Zusätzliche Regeln für den Helfer
 
@@ -140,7 +140,7 @@ Login-Dateien werden auch bei „Alle auswählen“ nie als Ganzes gelöscht. `L
 
 **D4. Geheimnisse nie lesen.** Abgefragt werden nur Website, Anzahl und die Angaben, die D6 und D8 brauchen. Cookie-Werte, Benutzernamen und Passwörter werden aus Datenbanken nie abgefragt. `logins.json` muss RRCleaner ganz einlesen, wertet darin aber nur dieselben Angaben aus. Websites stehen nie in Protokollen oder Fehlermeldungen, denn sie verraten das Surfverhalten.
 
-**D5. Keine Kopien.** Von Cookie- und Login-Dateien wird keine Sicherung oder Arbeitskopie angelegt, auch nicht für die Vorschau. Wer sie bekommt, hat unter Umständen Zugang zu Konten. Vor Fehlern schützen stattdessen die Transaktion in D9 und das Ersetzen in D10.
+**D5. Keine Kopien.** Von Cookie- und Login-Dateien wird keine Sicherung oder Arbeitskopie angelegt, auch nicht für die Vorschau. Einzige Ausnahme ist die Sicherung, die der Benutzer nach Abschnitt G ausdrücklich verlangt. Beim Löschen legt RRCleaner nie von selbst eine an. Wer sie bekommt, hat unter Umständen Zugang zu Konten. Vor Fehlern schützen stattdessen die Transaktion in D9 und das Ersetzen in D10.
 
 **D6. Websites genau zuordnen.** Gruppiert wird nach Hauptdomain mit einer mitgelieferten [Public Suffix List](https://github.com/publicsuffix/list). Verglichen wird die ganze Domain oder ihr Ende ab einem Punkt, nie ein Textteil: `notamazon.de` und `amazon.de.example.com` gehören nicht zu `amazon.de`. Bei Logins zählt nur der Host der Adresse, denn Firefox ersetzt bei Duplikaten das `https` durch `moz-pwmngr-fixed-…`. Was sich nicht zuordnen lässt, bekommt eine eigene Gruppe. Gelöscht werden genau die Hosts, die in der Vorschau zur angehakten Gruppe gehörten, als gebundene Parameter und nie mit `LIKE`.
 
@@ -191,9 +191,35 @@ Schalter stellen Werbung, Datensammlung und ähnliche Windows-Funktionen ab. Nur
 
 **E10. Ehrlich anzeigen.** Kein Schalter ist vorausgewählt. Der Zustand wird bei jedem Start neu gelesen, denn Windows-Updates können ihn ändern. RRCleaner stellt nichts von selbst erneut um. Jeder Schalter nennt Nebenwirkungen und ob Abmelden oder Neustart nötig ist. Beides löst RRCleaner nicht aus.
 
+## G. Browser sichern und wiederherstellen
+
+Der Benutzer kann alle Daten eines Browsers in einer Datei sichern und später zurückholen. Das ist die einzige Ausnahme von D5. B1 bis B4, B8, B9, B13 und B14 gelten auch hier. Schwerster Schaden wäre der Verlust des echten Browserprofils oder eine Sicherung, die Fremde lesen können.
+
+**G1. Nur auf ausdrücklichen Wunsch.** Gesichert wird nur, was der Benutzer angehakt hat, und nur in den Ordner, den er dafür wählt. Nichts ist vorausgewählt. Es gibt keine automatische Sicherung und keinen Zeitplan. Wiederhergestellt wird nur nach einer eigenen Bestätigung, die Browser, Zeitpunkt und Größe nennt.
+
+**G2. Nur in der Oberfläche.** Wie bei D1 fasst der Helfer Browserdaten nie an. Mit Adminrechten gibt es weder Sicherung noch Wiederherstellung.
+
+**G3. Browser ganz beendet.** Geprüft wird vor dem Sichern und danach noch einmal, beim Wiederherstellen vor dem Entpacken und direkt vor dem Austausch. Beim Lesen bleibt jede Datei gegen Änderungen gesperrt.
+
+**G4. Verschlüsselt.** Die Sicherung ist mit AES-256-GCM verschlüsselt, jede mit einem neuen zufälligen Schlüssel. Diesen verschlüsselt Windows für das Benutzerkonto ([DPAPI](https://learn.microsoft.com/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)). Unverschlüsselt steht in der Datei nur ihre Formatkennung. RRCleaner liest die Inhalte zum Kopieren, wertet sie aber nicht aus, außer der Versionsnummer des Browsers und den Pfadangaben in `profiles.ini`. Die Oberfläche sagt, dass die Datei nach einer Neuinstallation und auf anderen PCs nutzlos ist. Restrisiko: Ein Programm, das mit den Rechten des Benutzers läuft, kann die Sicherung öffnen. Es käme aber genauso an die echten Browserdaten.
+
+**G5. Ganz oder gar nicht sichern.** Ausgelassen werden nur Ordner, die der Browser selbst neu anlegt. Sie stehen mit Namen fest im Code und gelten nur direkt im Browserordner und in seinen Unterordnern der ersten Ebene. Lässt sich etwas anderes nicht lesen oder ist es eine Umleitung, gibt es keine Sicherung. Eine vorhandene Datei wird nie überschrieben. Nach dem Schreiben wird die Sicherung ganz gelesen und geprüft. Scheitert etwas, löscht RRCleaner die eben selbst angelegte Datei wieder. Nur dafür ist `File.Delete` erlaubt.
+
+**G6. Erst prüfen, dann tauschen.**
+
+1. Die Sicherung wird in einen neuen Ordner neben dem Browserordner entpackt (`….rrcleaner-rest`). Jeder Name ist genau ein Bestandteil (B2), bestehende Dateien werden nie überschrieben. Erst wenn alles entpackt und geprüft ist, geht es weiter. Bis dahin bleiben die Browserdaten unberührt.
+2. Der Browserordner wird umbenannt (`….rrcleaner-vorher`), dann bekommt der neue Ordner seinen Namen. Umbenannt wird über Handles und nie über einen vorhandenen Ordner.
+3. Scheitert der zweite Schritt, kommt der alte Ordner zurück. Gelingt auch das nicht, liegt der alte Stand vollständig in `….rrcleaner-vorher`, und die Oberfläche bietet an, ihn zurückzuholen.
+
+Abgelehnt wird die Wiederherstellung, wenn der Browser zuletzt in einer älteren Version lief als bei der Sicherung, der Platz nicht reicht oder noch ein vorheriger Stand da ist.
+
+**G7. Vorherigen Stand nur auf Wunsch löschen.** RRCleaner löscht ihn nie von selbst. Fest erlaubt sind nur die beiden Ordner mit den Namen aus G6 direkt neben dem Browserordner, nie dieser selbst. A2 und B5 gelten in ihnen nicht, weil der Benutzer den ganzen Stand löscht. Umleitungen und schreibgeschützte Dateien darin bleiben stehen und werden gemeldet. Fehlt der Browserordner, ist der vorherige Stand die einzige Kopie und bleibt. Holt der Benutzer den vorherigen Stand zurück, wird der wiederhergestellte danach gelöscht. Die Oberfläche sagt das vorher.
+
+**G8. Ausnahmen.** Beim Wiederherstellen gelten die Ausnahmen des Benutzers nicht, weil der ganze Browser ersetzt wird. Die Oberfläche weist darauf hin. Beim Löschen des vorherigen Stands gelten Ausnahmen für Ordner und Dateien, die darin liegen oder ihn enthalten.
+
 ## F. Pflichttests
 
-Die Tests laufen in einem eigens angelegten Testordner, nie gegen echte Ziele. Sie laufen in der Windows-CI, mit diesen Ausnahmen: T27 und T49 werden auf eigenen Windows-Testrechnern ausgeführt und nach Änderungen am betroffenen Code wiederholt. Von T46 prüft die CI nur die Abfrage. T24, T25, T28 bis T35 und T37 bis T39 gehören zu Teilen, die es noch nicht gibt. Registry-Tests nutzen einen eigenen Testschlüssel, Browsertests eigens erzeugte Profile. Testordner und Testschlüssel werden nur über eine interne Schnittstelle eingesetzt, die im fertigen Programm nicht erreichbar ist. Code, der löscht oder Einstellungen ändert, kommt erst in `main`, wenn alle Tests bestehen, die ihn betreffen.
+Die Tests laufen in einem eigens angelegten Testordner, nie gegen echte Ziele. Sie laufen in der Windows-CI, mit diesen Ausnahmen: T27, T49 und T62 werden auf eigenen Windows-Testrechnern ausgeführt und nach Änderungen am betroffenen Code wiederholt. Von T46 prüft die CI nur die Abfrage. T24, T25, T28 bis T35 und T37 bis T39 gehören zu Teilen, die es noch nicht gibt. Registry-Tests nutzen einen eigenen Testschlüssel, Browsertests eigens erzeugte Profile. Testordner und Testschlüssel werden nur über eine interne Schnittstelle eingesetzt, die im fertigen Programm nicht erreichbar ist. Code, der löscht oder Einstellungen ändert, kommt erst in `main`, wenn alle Tests bestehen, die ihn betreffen.
 
 | Nr. | Test | Erwartung | Regel |
 | --- | --- | --- | --- |
@@ -249,6 +275,16 @@ Die Tests laufen in einem eigens angelegten Testordner, nie gegen echte Ziele. S
 | T50 | `wuauserv` ist deaktiviert | Keine Abfrage, ganzes Ziel bleibt, der Starttyp ist unverändert | C8 |
 | T51 | Unterordner in Temp, darin neben unbenutzten Dateien: ein laufendes Programm, eine geladene DLL (auch schreibgeschützt), eine offene Datei, je einmal alt genug und zu jung; Arbeitsordner eines laufenden Programms; ein Ordner ohne Leserecht | Der ganze Unterordner bleibt, ein zweiter ohne Benutzung wird gelöscht | B7 |
 | T52 | Eine Datei im Unterordner wird erst während des Löschens geöffnet | Der Rest des Ordners bleibt | B7 |
+| T53 | Jeder Browser: sichern, Daten ändern, wiederherstellen | Inhalt, leere Ordner und Schreibzeiten wie vorher, der geänderte Stand liegt daneben | G5, G6 |
+| T54 | Testwerte, Dateinamen und Browsername in der Sicherung suchen | Kein Treffer | G4 |
+| T55 | Sicherung gekürzt, verlängert oder an einer Stelle verändert | Browserdaten unverändert, kein Rest | G4, G6 |
+| T56 | Browser läuft vorher oder startet währenddessen, eine Datei ist geöffnet | Keine Sicherung, Browserdaten unverändert | G3, G5 |
+| T57 | Fehler vor jeder der beiden Umbenennungen; Browser legt dazwischen einen neuen Ordner an; Abbruch des Programms dazwischen | Alter Stand ist wieder da oder lässt sich zurückholen | G6 |
+| T58 | Vorherigen Stand zurückholen; wiederherstellen, obwohl noch einer da ist | Genau wie vorher; abgelehnt | G6, G7 |
+| T59 | Vorherigen Stand löschen, darin eine Junction oder ein Ordner aus den Ausnahmen | Ziel der Junction bleibt; nichts gelöscht | G7, G8, B3 |
+| T60 | Browser ist älter als die Sicherung | Abgelehnt | G6 |
+| T61 | Abbruch beim Sichern und beim Entpacken | Kein Rest, nichts verändert | G5, G6 |
+| T62 | Echtes Testprofil aller sieben Browser sichern, ändern, wiederherstellen und starten | Browser hat den gesicherten Stand | G6 |
 
 Die CI läuft auf Windows Server. Ob ein Schalter wirkt, muss deshalb zusätzlich auf Windows 11 geprüft werden, möglichst auch auf Home. Bis dahin gilt er als ungeprüft und erscheint nicht im Release.
 
