@@ -6,31 +6,44 @@ namespace RRCleaner.Core.Browsers;
 /// <summary>Finds the profiles of the regular (stable) versions of the supported browsers.</summary>
 public sealed class BrowserProfileFinder(UserFolders folders)
 {
-    /// <summary>Returns no profiles if the browser has never been used or its folder cannot be read.</summary>
-    public IReadOnlyList<BrowserProfile> Find(Browser browser) => browser switch
+    private const string OperaPath = "Opera Software";
+    private const string FirefoxPath = @"Mozilla\Firefox";
+
+    /// <summary>
+    /// The folder with everything that the browser keeps for the user, for all profiles together. Large caches may be
+    /// elsewhere. The folder may not exist.
+    /// </summary>
+    internal string GetRoot(Browser browser) => browser switch
     {
-        Browser.Chrome => FindChromium(browser, @"Google\Chrome\User Data"),
-        Browser.Edge => FindChromium(browser, @"Microsoft\Edge\User Data"),
-        Browser.Brave => FindChromium(browser, @"BraveSoftware\Brave-Browser\User Data"),
-        Browser.Firefox => FindFirefox(),
-        Browser.Vivaldi => FindChromium(browser, @"Vivaldi\User Data"),
-        Browser.Opera => FindOpera(browser, "Opera Stable"),
-        Browser.OperaGx => FindOpera(browser, "Opera GX Stable"),
+        Browser.Chrome => Path.Join(folders.LocalAppData, @"Google\Chrome\User Data"),
+        Browser.Edge => Path.Join(folders.LocalAppData, @"Microsoft\Edge\User Data"),
+        Browser.Brave => Path.Join(folders.LocalAppData, @"BraveSoftware\Brave-Browser\User Data"),
+        Browser.Firefox => Path.Join(folders.RoamingAppData, FirefoxPath),
+        Browser.Vivaldi => Path.Join(folders.LocalAppData, @"Vivaldi\User Data"),
+        Browser.Opera => Path.Join(folders.RoamingAppData, OperaPath, "Opera Stable"),
+        Browser.OperaGx => Path.Join(folders.RoamingAppData, OperaPath, "Opera GX Stable"),
         _ => throw new ArgumentOutOfRangeException(nameof(browser)),
     };
 
-    private List<BrowserProfile> FindChromium(Browser browser, string relativePath) => FindChromium(
-        browser,
-        Path.Join(folders.LocalAppData, relativePath),
-        folder => [Path.Join(folder, "Cache"), Path.Join(folder, "Code Cache"), Path.Join(folder, "GPUCache")]);
+    /// <summary>Returns no profiles if the browser has never been used or its folder cannot be read.</summary>
+    public IReadOnlyList<BrowserProfile> Find(Browser browser) => browser switch
+    {
+        Browser.Firefox => FindFirefox(),
+        Browser.Opera or Browser.OperaGx => FindOpera(browser),
+        _ => FindChromium(
+            browser,
+            GetRoot(browser),
+            folder => [Path.Join(folder, "Cache"), Path.Join(folder, "Code Cache"), Path.Join(folder, "GPUCache")]),
+    };
 
     // Opera keeps the large caches apart from the profile data, in a folder of the same name under Local.
-    private List<BrowserProfile> FindOpera(Browser browser, string folderName)
+    private List<BrowserProfile> FindOpera(Browser browser)
     {
-        var relativePath = Path.Join("Opera Software", folderName);
-        return FindChromium(browser, Path.Join(folders.RoamingAppData, relativePath), folder =>
+        var root = GetRoot(browser);
+        var localRoot = Path.Join(folders.LocalAppData, OperaPath, Path.GetFileName(root));
+        return FindChromium(browser, root, folder =>
         {
-            var local = Path.Join(folders.LocalAppData, relativePath, Path.GetFileName(folder));
+            var local = Path.Join(localRoot, Path.GetFileName(folder));
             return
             [
                 Path.Join(local, "Cache"),
@@ -115,7 +128,7 @@ public sealed class BrowserProfileFinder(UserFolders folders)
 
     private List<BrowserProfile> FindFirefox()
     {
-        const string RelativePath = @"Mozilla\Firefox\Profiles";
+        const string RelativePath = FirefoxPath + @"\Profiles";
         var profiles = Path.Join(folders.RoamingAppData, RelativePath);
         // Firefox keeps the cache apart from the profile data, in a folder of the same name under Local.
         return

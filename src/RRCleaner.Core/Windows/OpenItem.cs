@@ -17,6 +17,7 @@ internal sealed unsafe partial class OpenItem : IDisposable
     private const uint ReadData = 0x1;
     private const uint WriteData = 0x2;
     private const uint ReadAttributes = 0x80;
+    private const uint WriteAttributes = 0x100;
     private const uint Delete = 0x10000;
     private const uint Synchronize = 0x100000;
     private const int OpenExisting = 3;
@@ -24,6 +25,7 @@ internal sealed unsafe partial class OpenItem : IDisposable
     private const int OpenReparsePointFlag = 0x00200000;
 
     private const uint FileOpen = 1;
+    private const uint FileCreate = 2; // Fails if the name is already taken.
     private const uint DirectoryFile = 0x1;
     private const uint NonDirectoryFile = 0x40;
     private const uint SynchronousIo = 0x20;
@@ -33,6 +35,7 @@ internal sealed unsafe partial class OpenItem : IDisposable
 
     private const int FileBasicInfo = 0;
     private const int FileStandardInfo = 1;
+    private const int FileRenameInfo = 3;
     private const int FileDispositionInfo = 4;
     private const int FileIdInfo = 18;
 
@@ -116,6 +119,54 @@ internal sealed unsafe partial class OpenItem : IDisposable
     // Windows only checks this for a handle that may read or write the content.
     public OpenItem OpenShared(string name) =>
         Open(name, ReadData | ReadAttributes | Synchronize, FileShare.ReadWrite, NonDirectoryFile);
+
+    /// <summary>Opens a file that nobody can change as long as it is open here. Fails if a program could already do so.</summary>
+    public OpenItem OpenForReading(string name) =>
+        Open(name, ReadData | ReadAttributes | Synchronize, FileShare.Read, NonDirectoryFile);
+
+    /// <summary>Creates a subfolder and opens it so that it can be renamed. Fails if the name is taken.</summary>
+    public OpenItem CreateFolder(string name) => Open(
+        name, ListDirectory | ReadAttributes | Synchronize | Delete, FileShare.ReadWrite, DirectoryFile, FileCreate);
+
+    /// <summary>Creates a file and opens it for writing. Fails if the name is taken.</summary>
+    public OpenItem CreateFile(string name) => Open(
+        name, WriteData | ReadAttributes | WriteAttributes | Synchronize, FileShare.None, NonDirectoryFile, FileCreate);
+
+    /// <summary>The content of a file. Disposing the stream also closes this item.</summary>
+    public FileStream OpenStream(FileAccess access) => new(_handle, access, bufferSize: 0);
+
+    /// <param name="time">As a raw Windows file time.</param>
+    /// <exception cref="IOException">Windows does not accept the time.</exception>
+    public void SetLastWriteTime(long time) => File.SetLastWriteTimeUtc(_handle, DateTime.FromFileTimeUtc(time));
+
+    /// <summary>
+    /// Renames a folder that was opened for deletion or created here. Fails if the new name is taken or if anything in
+    /// the folder is open.
+    /// </summary>
+    /// <param name="parent">The folder that contains it. It has to be open, with all folders above it.</param>
+    // Windows wants a full path here. Nobody can redirect it, because all folders on the way are open.
+    public void Rename(OpenItem parent, string newName)
+    {
+        if (!IsValidName(newName))
+        {
+            throw new ArgumentException("Not a single name.", nameof(newName));
+        }
+
+        var path = $@"\\?\{parent.ReadFinalPath().TrimEnd('\\')}\{newName}";
+        var length = path.Length * sizeof(char);
+        var size = sizeof(RenameInfo) + length;
+        var buffer = new byte[size];
+        fixed (byte* start = buffer)
+        {
+            var info = (RenameInfo*)start;
+            info->FileNameLength = length;
+            path.CopyTo(new Span<char>(&info->FileName, path.Length));
+            if (!SetFileInformationByHandle(_handle, FileRenameInfo, info, size))
+            {
+                throw new Win32Exception(Marshal.GetLastPInvokeError());
+            }
+        }
+    }
 
     /// <summary>Fails if any other program has the file open or runs it. Opens it only for a moment.</summary>
     /// <param name="allowsReadOnly">
@@ -219,7 +270,7 @@ internal sealed unsafe partial class OpenItem : IDisposable
 
     public void Dispose() => _handle.Dispose();
 
-    private OpenItem Open(string name, uint access, FileShare share, uint kind)
+    private OpenItem Open(string name, uint access, FileShare share, uint kind, uint disposition = FileOpen)
     {
         if (!IsValidName(name))
         {
@@ -239,7 +290,7 @@ internal sealed unsafe partial class OpenItem : IDisposable
             };
             IoStatusBlock status;
             var result = NtCreateFile(
-                out var handle, access, &attributes, &status, null, 0, share, FileOpen,
+                out var handle, access, &attributes, &status, null, 0, share, disposition,
                 kind | SynchronousIo | OpenReparsePoint | CompleteIfOplocked, null, 0);
             GC.KeepAlive(this);
             if (result < 0)
@@ -350,6 +401,16 @@ internal sealed unsafe partial class OpenItem : IDisposable
         public int NumberOfLinks;
         public byte DeletePending;
         public byte Directory;
+    }
+
+    // The name follows right after its length. The buffer for it is larger than this structure.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RenameInfo
+    {
+        public int ReplaceIfExists;
+        public nint RootDirectory;
+        public int FileNameLength;
+        public char FileName;
     }
 
     // NTFS only uses the lower half of the ID.

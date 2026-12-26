@@ -71,7 +71,7 @@ public sealed class TestFolder : IDisposable
     public void Dispose()
     {
         // The recursive deletion fails on junctions, because .NET takes them for mounted volumes.
-        _junctions.ForEach(Directory.Delete);
+        _junctions.Where(Directory.Exists).ToList().ForEach(Directory.Delete);
         foreach (var file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
         {
             File.SetAttributes(file, FileAttributes.Normal);

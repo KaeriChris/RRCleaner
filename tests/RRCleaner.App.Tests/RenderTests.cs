@@ -90,6 +90,16 @@ public class RenderTests
         main.ShowExclusions.Execute(null);
         Draw(window, "exclusions", "sparkasse.de");
 
+        main.ShowBackups.Execute(null);
+        main.Backups.Rows[0].IsSelected = true;
+        Draw(window, "backups", "Browser sichern");
+        await main.Backups.OpenAsync(@"D:\Sicherungen\Brave.rrbackup");
+        Draw(window, "backup-opened", "Brave wiederherstellen?");
+        await main.Backups.RestoreAsync();
+        Draw(window, "backup-restored", "Brave ist wiederhergestellt");
+        main.Backups.Remains[0].AskRemove.Execute(null);
+        Draw(window, "backup-remove", "Vorherigen Stand endgültig löschen?");
+
         window.DataContext = new ElevatedViewModel();
         Draw(window, "elevated", "Bitte ohne Adminrechte starten");
         window.DataContext = new AlreadyRunningViewModel();

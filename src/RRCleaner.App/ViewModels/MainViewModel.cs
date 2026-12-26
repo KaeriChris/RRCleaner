@@ -14,12 +14,20 @@ internal sealed class MainViewModel : ViewModel
         _computer = computer;
         Exclusions = new ExclusionsViewModel(computer);
         Selection = new SelectionViewModel(computer, Exclusions);
+        Backups = new BackupsViewModel(computer, Selection);
+        Backups.Finished += OnBackupFinished;
+        Backups.Started += () => Notify(nameof(CanNavigate));
         _page = Selection;
 
         ShowSelection = new Command(() => Page = Selection);
         Browsers = new BrowsersViewModel(Selection, ShowSelection);
         ShowBrowsers = new Command(() => OpenAsync(null));
         ShowExclusions = new Command(() => Page = Exclusions);
+        ShowBackups = new Command(() =>
+        {
+            Backups.Refresh();
+            Page = Backups;
+        });
         Selection.Started += Start;
         foreach (var browser in Selection.Browsers)
         {
@@ -33,11 +41,15 @@ internal sealed class MainViewModel : ViewModel
 
     public BrowsersViewModel Browsers { get; }
 
+    public BackupsViewModel Backups { get; }
+
     public Command ShowSelection { get; }
 
     public Command ShowBrowsers { get; }
 
     public Command ShowExclusions { get; }
+
+    public Command ShowBackups { get; }
 
     public ViewModel Page
     {
@@ -52,25 +64,40 @@ internal sealed class MainViewModel : ViewModel
                 Notify(nameof(CanNavigate));
                 Notify(nameof(IsShowingBrowsers));
                 Notify(nameof(IsShowingExclusions));
+                Notify(nameof(IsShowingBackups));
             }
         }
     }
 
     public bool IsCleaning => Page is SelectionViewModel or AdministratorViewModel or PreviewViewModel or CleaningViewModel;
 
-    /// <summary>False while something is being deleted.</summary>
-    public bool CanNavigate => Page is not CleaningViewModel { IsCleaning: true };
+    /// <summary>False while something is being deleted, saved or restored.</summary>
+    public bool CanNavigate => Page is not (CleaningViewModel { IsCleaning: true } or BackupsViewModel { IsWorking: true });
 
     public bool IsShowingBrowsers => Page is BrowsersViewModel;
 
     public bool IsShowingExclusions => Page is ExclusionsViewModel;
 
+    public bool IsShowingBackups => Page is BackupsViewModel;
+
     /// <summary>
-    /// Asks whether the window may close. While something is being deleted, it may not: the current item is finished
-    /// first, then <paramref name="close"/> is called.
+    /// Asks whether the window may close. While something is being deleted, saved or restored, it may not: the current
+    /// item is finished or taken back first, then <paramref name="close"/> is called.
     /// </summary>
     public bool TryClose(Action close)
     {
+        if (Page is BackupsViewModel { IsWorking: true } backups)
+        {
+            backups.Cancel.Execute(null);
+            if (!_isClosing)
+            {
+                _isClosing = true;
+                backups.Finished += close;
+            }
+
+            return false;
+        }
+
         if (Page is not CleaningViewModel { IsCleaning: true } cleaning)
         {
             return true;
@@ -88,6 +115,17 @@ internal sealed class MainViewModel : ViewModel
         }
 
         return false;
+    }
+
+    private void OnBackupFinished()
+    {
+        Notify(nameof(CanNavigate));
+
+        // A restoration brings other cookies, so the former selection no longer fits.
+        foreach (var browser in Selection.Browsers.Where(browser => browser.SelectedSiteCount > 0))
+        {
+            browser.Reload.Execute(null);
+        }
     }
 
     private Task OpenAsync(BrowserViewModel? browser)

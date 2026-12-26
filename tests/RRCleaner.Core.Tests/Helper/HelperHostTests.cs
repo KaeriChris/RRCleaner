@@ -26,6 +26,9 @@ public class HelperHostTests
         var writing = connection.WriteAsync(new byte[1], Token);
         await pipe.ReadExactlyAsync(new byte[1], Token);
         await writing;
+
+        // Asked before, because .NET cannot load the DLL for this while it acts as the other side.
+        var ownName = Environment.UserName;
         var name = "";
         try
         {
@@ -36,7 +39,7 @@ public class HelperHostTests
             // Windows may refuse it altogether.
         }
 
-        Assert.NotEqual(Environment.UserName, name);
+        Assert.NotEqual(ownName, name);
     }
 
     // T36

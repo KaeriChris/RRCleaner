@@ -1,5 +1,6 @@
 using RRCleaner.App.Services;
 using RRCleaner.Core.Analysis;
+using RRCleaner.Core.Backups;
 using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cleaning;
 using RRCleaner.Core.Cookies;
@@ -58,6 +59,20 @@ internal sealed class FakeComputer : IComputer
 
     /// <summary>Replaces the result of deleting cookies. By default everything is deleted.</summary>
     public CookieCleaningResult? CookieResult { get; set; }
+
+    public Dictionary<Browser, BackupRemains> Remains { get; } = [];
+
+    /// <summary>What was asked for, such as "Create Chrome".</summary>
+    public List<string> BackupCalls { get; } = [];
+
+    /// <summary>Makes every action with backups fail.</summary>
+    public BackupProblem? BackupProblem { get; set; }
+
+    /// <summary>Runs while a backup is made or restored.</summary>
+    public Action<CancellationToken>? DuringBackup { get; set; }
+
+    public BackupInfo Backup { get; } =
+        new(Browser.Brave, new DateTime(2026, 12, 20, 12, 0, 0, DateTimeKind.Utc), new Version(1, 90), 5200, 1200L << 20);
 
     public IReadOnlyList<Exclusion> Saved { get; set; } = [];
 
@@ -126,10 +141,59 @@ internal sealed class FakeComputer : IComputer
             preview.Sites.Where(site => sites.Contains(site.Name)).Sum(site => site.CookieCount), sites.Count, 0);
     }
 
+    public BackupRemains FindBackupRemains(Browser browser) =>
+        Remains.GetValueOrDefault(browser) ?? new BackupRemains(false, false, true);
+
+    public BackupResult CreateBackup(
+        Browser browser, string folder, IProgress<double> progress, CancellationToken cancellationToken)
+    {
+        BackupCalls.Add($"Create {browser}");
+        progress.Report(0.5);
+        DuringBackup?.Invoke(cancellationToken);
+        return cancellationToken.IsCancellationRequested ? new BackupResult(null, Core.Backups.BackupProblem.Cancelled)
+            : BackupProblem is not null ? new BackupResult(null, BackupProblem)
+            : new BackupResult($@"{folder}\{browser}.rrbackup", null, browser == Browser.Firefox);
+    }
+
+    public BackupInfo? ReadBackup(string path, out BackupProblem? problem)
+    {
+        problem = BackupProblem;
+        return problem is null ? Backup : null;
+    }
+
+    public BackupProblem? RestoreBackup(
+        string path, BackupInfo expected, IProgress<double> progress, CancellationToken cancellationToken)
+    {
+        BackupCalls.Add($"Restore {expected.Browser}");
+        DuringBackup?.Invoke(cancellationToken);
+        if (BackupProblem is null)
+        {
+            Remains[expected.Browser] = new BackupRemains(true, false, true);
+        }
+
+        return BackupProblem;
+    }
+
+    public BackupProblem? UndoRestore(Browser browser) => EndRemains("Undo", browser);
+
+    public BackupProblem? RemoveBackupRemains(Browser browser, IReadOnlyCollection<Exclusion> exclusions) =>
+        EndRemains("Remove", browser);
+
     public IReadOnlyList<Exclusion> LoadExclusions() => AreExclusionsBroken ? throw new IOException() : Saved;
 
     public void SaveExclusions(IEnumerable<Exclusion> exclusions) =>
         Saved = AreExclusionsBroken ? throw new IOException() : [.. exclusions];
+
+    private BackupProblem? EndRemains(string call, Browser browser)
+    {
+        BackupCalls.Add($"{call} {browser}");
+        if (BackupProblem is null)
+        {
+            Remains.Remove(browser);
+        }
+
+        return BackupProblem;
+    }
 
     private static CookieSite[] GetSites(BrowserProfile profile) => profile.Name == "Arbeit"
         ? [Site("github.com", 9)]
