@@ -417,7 +417,9 @@ public sealed class BrowserBackupsTests : IDisposable
 
         AssertRestIsUseless();
         Assert.True(File.Exists(outside));
-        Assert.True(Directory.Exists(_folder.PathOf($@"{Remnant}\Default\link")));
+
+        // It has moved with its folder, so the test folder does not know it any more.
+        Directory.Delete(_folder.PathOf($@"{Remnant}\Default\link"));
     }
 
     [Fact]
