@@ -5,6 +5,8 @@ Die erste Version von RRCleaner: ein Reinigungsprogramm für Windows 11, ohne We
 - **Aufräumen:** Temp-Dateien, Absturzberichte, Browser-Caches und auf Wunsch der Papierkorb.
 - **Windows:** auch Temp-Dateien, Absturzberichte und alte Update-Dateien von Windows. Nur dafür fragt Windows nach Adminrechten.
 - **Browserdaten:** löscht Cookies nur von den Websites, die du anhakst.
+- **Browser sichern:** speichert einen ganzen Browser mit allen Profilen verschlüsselt in einer Datei und stellt diesen Stand später wieder her. Das geht nur auf demselben PC mit demselben Windows-Konto, nicht nach einer Neuinstallation von Windows.
+- **Treiber prüfen:** zeigt, ob Windows bei Grafikkarte, Mainboard oder angeschlossenen Geräten Fehler meldet. Es ändert nichts und installiert keine Treiber.
 - **Vorschau und Ausnahmen:** Gelöscht wird nur, was du vorher gesehen und bestätigt hast.
 
 Unterstützt werden Chrome, Edge, Brave, Firefox, Vivaldi, Opera und Opera GX.

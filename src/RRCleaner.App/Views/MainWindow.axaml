@@ -27,6 +27,8 @@
                       Content="Browserdaten" />
               <Button Classes="menu" Classes.current="{Binding IsShowingBackups}" Command="{Binding ShowBackups}"
                       Content="Browser sichern" />
+              <Button Classes="menu" Classes.current="{Binding IsShowingDrivers}" Command="{Binding ShowDrivers}"
+                      Content="Treiber prüfen" />
               <Button Classes="menu" Classes.current="{Binding IsShowingExclusions}" Command="{Binding ShowExclusions}"
                       AutomationProperties.Name="Ausnahmen">
                 <DockPanel>
@@ -74,6 +76,7 @@
     <DataTemplate DataType="vm:PreviewViewModel"><v:PreviewView /></DataTemplate>
     <DataTemplate DataType="vm:CleaningViewModel"><v:CleaningView /></DataTemplate>
     <DataTemplate DataType="vm:BackupsViewModel"><v:BackupsView /></DataTemplate>
+    <DataTemplate DataType="vm:DriversViewModel"><v:DriversView /></DataTemplate>
     <DataTemplate DataType="vm:ExclusionsViewModel"><v:ExclusionsView /></DataTemplate>
   </Window.DataTemplates>
 </Window>

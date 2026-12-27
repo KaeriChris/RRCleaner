@@ -4,6 +4,7 @@ using RRCleaner.Core.Analysis;
 using RRCleaner.Core.Backups;
 using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cleaning;
+using RRCleaner.Core.Drivers;
 
 namespace RRCleaner.App.ViewModels;
 
@@ -20,7 +21,8 @@ internal static class Texts
 
     public static string Scope { get; } =
         "RRCleaner prüft nur deinen Ordner für temporäre Dateien, deinen Papierkorb, Absturzberichte, den Temp-Ordner und "
-        + $"alte Update-Dateien von Windows sowie Caches und Cookies von {SupportedBrowsers}. In deinen Dokumenten, Bildern oder Downloads sucht es nicht.";
+        + $"alte Update-Dateien von Windows sowie Caches und Cookies von {SupportedBrowsers}. In deinen Dokumenten, Bildern oder Downloads sucht es nicht. "
+        + "„Treiber prüfen“ liest nur die Geräteliste und das Ereignisprotokoll von Windows.";
 
     public static string ProgramVersion { get; } = Version(
         typeof(Texts).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion,
@@ -57,6 +59,8 @@ internal static class Texts
 
     public static string Count(long count, string one, string many) =>
         $"{count.ToString("N0", German)} {(count == 1 ? one : many)}";
+
+    public static string Date(DateOnly date) => date.ToString("d. MMMM yyyy", German);
 
     /// <summary>In local time.</summary>
     /// <param name="time">In UTC.</param>
@@ -100,6 +104,36 @@ internal static class Texts
         BackupProblem.Incomplete =>
             "Ein Teil ist schreibgeschützt, wird benutzt oder ist eine Umleitung. Er liegt im Ordner neben den Browserdaten mit „.rrcleaner“ im Namen.",
         _ => "Windows gibt etwas davon nicht frei.",
+    };
+
+    /// <summary>Says what is wrong with a device.</summary>
+    /// <param name="code">From the device manager.</param>
+    public static string DescribeProblem(int code) => code switch
+    {
+        1 or 18 or 28 or 56 => "Der Treiber fehlt oder ist nicht fertig eingerichtet",
+        3 or 19 or 31 or 32 or 37 or 39 or 40 or 41 => "Der Treiber lässt sich nicht laden",
+        48 or 52 => "Windows blockiert den Treiber",
+        9 => "Das Gerät meldet keine gültige Kennung, deshalb kann Windows es nicht zuordnen",
+        10 or 42 or 43 or 44 or 54 => "Das Gerät startet nicht oder hat einen Fehler gemeldet",
+        12 or 16 or 29 or 33 or 34 or 35 or 36 => "Dem Gerät fehlt etwas, das BIOS oder Windows ihm zuteilen müsste",
+        14 or 21 or 38 => "Das Gerät wartet auf einen Neustart",
+        22 => "Das Gerät ist abgeschaltet",
+        47 => "Das Gerät ist zum Entfernen vorbereitet",
+        _ => "Windows meldet ein Problem",
+    } + $" (Code {code}).";
+
+    /// <summary>Says what helps against the problem of a device.</summary>
+    /// <param name="code">From the device manager.</param>
+    public static string Advise(int code) => code switch
+    {
+        14 or 21 or 38 => "Starte den PC neu.",
+        22 => "Das hast meistens du oder ein Programm so eingestellt. Im Geräte-Manager lässt es sich wieder einschalten.",
+        47 => "Ziehe es ab und stecke es neu an, wenn du es weiter benutzen willst.",
+        10 or 42 or 43 or 44 or 54 =>
+            "Starte den PC neu. Kommt die Meldung wieder, installiere den Treiber vom Hersteller neu. Hilft auch das nicht, kann das Gerät defekt sein.",
+        12 or 16 or 29 or 33 or 34 or 35 or 36 =>
+            "Starte den PC neu. Kommt die Meldung wieder, ist das Gerät vielleicht im BIOS abgeschaltet oder braucht eine andere Einstellung.",
+        _ => "Den passenden Treiber gibt es beim Hersteller des PCs, des Mainboards oder des Geräts.",
     };
 
     /// <summary>Says how many items stay and why.</summary>

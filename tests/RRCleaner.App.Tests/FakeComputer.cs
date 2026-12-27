@@ -4,6 +4,7 @@ using RRCleaner.Core.Backups;
 using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cleaning;
 using RRCleaner.Core.Cookies;
+using RRCleaner.Core.Drivers;
 using RRCleaner.Core.Exclusions;
 using RRCleaner.Core.Helper;
 using RRCleaner.Core.Recycling;
@@ -73,6 +74,13 @@ internal sealed class FakeComputer : IComputer
 
     public BackupInfo Backup { get; } =
         new(Browser.Brave, new DateTime(2026, 12, 20, 12, 0, 0, DateTimeKind.Utc), new Version(1, 90), 5200, 1200L << 20);
+
+    /// <summary>Null if Windows does not list its devices.</summary>
+    public DriverReport? Drivers { get; set; } = new([Graphics, new Device("Audio", @"PCI\VEN_1", DeviceKind.BuiltIn, 0, null, false)], []);
+
+    public static Device Graphics { get; } = new(
+        "Radeon RX 9000", @"PCI\VEN_1002&DEV_0001", DeviceKind.Graphics, 0,
+        new DriverVersion("32.0.1.2", "Advanced Micro Devices, Inc.", new DateOnly(2026, 11, 3)), false);
 
     public IReadOnlyList<Exclusion> Saved { get; set; } = [];
 
@@ -178,6 +186,8 @@ internal sealed class FakeComputer : IComputer
 
     public BackupProblem? RemoveBackupRemains(Browser browser, IReadOnlyCollection<Exclusion> exclusions) =>
         EndRemains("Remove", browser);
+
+    public DriverReport CheckDrivers() => Drivers ?? throw new IOException();
 
     public IReadOnlyList<Exclusion> LoadExclusions() => AreExclusionsBroken ? throw new IOException() : Saved;
 
