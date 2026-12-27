@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:RRCleaner.App.ViewModels"
+             x:Class="RRCleaner.App.Views.DriversView" x:DataType="vm:DriversViewModel">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:DriverRow">
+      <Border Classes="row">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="strong" Text="{Binding Name}" />
+          <TextBlock Classes="small" Text="{Binding Detail}" />
+          <TextBlock Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Border Classes="notice" IsVisible="{Binding Advice, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="{Binding Advice}" />
+          </Border>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <Panel>
+
+    <StackPanel IsVisible="{Binding IsChecking}" VerticalAlignment="Center" Margin="44,32" Spacing="20">
+      <TextBlock Classes="h1" Text="Einen Moment" />
+      <ProgressBar Height="40" CornerRadius="8" IsIndeterminate="{Binding IsChecking}" AutomationProperties.Name="Fortschritt" />
+      <TextBlock Classes="lead" Text="Windows wird nach Geräten und Fehlermeldungen gefragt." />
+    </StackPanel>
+
+    <ScrollViewer IsVisible="{Binding !IsChecking}">
+      <StackPanel Margin="44,32,44,40" Spacing="26">
+        <StackPanel Spacing="6">
+          <Grid ColumnDefinitions="Auto,Auto">
+            <TextBlock Classes="h1" Text="Treiber prüfen" />
+            <ToggleButton Grid.Column="1" Classes="info" Name="CheckInfo" AutomationProperties.Name="Mehr zur Prüfung" />
+          </Grid>
+          <TextBlock Classes="lead" Text="Zeigt, ob Windows bei Grafikkarte, Mainboard oder anderen Geräten Fehler meldet. RRCleaner liest nur und ändert nichts." />
+          <Border Classes="grey" IsVisible="{Binding #CheckInfo.IsChecked}">
+            <TextBlock Classes="small" Text="Geprüft werden dieselben Meldungen, die auch der Geräte-Manager zeigt, dazu Fehler von Grafiktreiber und Hardware im Ereignisprotokoll. Ob es neuere Treiber gibt, weiß RRCleaner nicht, denn es arbeitet offline. Die Versionsnummer ist die von Windows. AMD und NVIDIA nennen auf ihren Websites oft eine andere." />
+          </Border>
+        </StackPanel>
+
+        <Border Classes="notice" IsVisible="{Binding HasFailed}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="strong" Text="Windows gibt die Geräteliste nicht heraus" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Text="Deshalb weiß RRCleaner nicht, ob etwas auffällig ist. Starte den PC neu und versuche es noch einmal." />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="pastel" IsVisible="{Binding HasReport}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="h2" Text="{Binding Title}" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Text="{Binding Summary}" />
+          </StackPanel>
+        </Border>
+
+        <Button Command="{Binding Check}" Content="Neu prüfen" />
+
+        <Border Classes="notice" IsVisible="{Binding IsLogUnreadable}">
+          <TextBlock Text="Das Ereignisprotokoll von Windows lässt sich nicht lesen. Frühere Fehler fehlen hier deshalb." />
+        </Border>
+
+        <StackPanel Spacing="6" IsVisible="{Binding HasEvents}">
+          <TextBlock Classes="h2" Text="Im Ereignisprotokoll" />
+          <ItemsControl ItemsSource="{Binding Events}" />
+        </StackPanel>
+
+        <StackPanel Spacing="6" IsVisible="{Binding HasReport}">
+          <TextBlock Classes="h2" Text="Grafik" />
+          <TextBlock IsVisible="{Binding !HasGraphics}" Text="Windows findet keine Grafikkarte." />
+          <ItemsControl ItemsSource="{Binding Graphics}" />
+        </StackPanel>
+
+        <StackPanel Spacing="6" IsVisible="{Binding HasReport}">
+          <TextBlock Classes="h2" Text="Mainboard und eingebaute Geräte" />
+          <TextBlock Classes="small" Text="{Binding BuiltInSummary}" />
+          <ItemsControl ItemsSource="{Binding BuiltIn}" />
+        </StackPanel>
+
+        <StackPanel Spacing="6" IsVisible="{Binding HasReport}">
+          <TextBlock Classes="h2" Text="USB, Bluetooth und Monitore" />
+          <TextBlock Classes="small" Text="{Binding AttachedSummary}" />
+          <ItemsControl ItemsSource="{Binding Attached}" />
+        </StackPanel>
+
+        <StackPanel Spacing="6" IsVisible="{Binding HasVirtual}">
+          <TextBlock Classes="h2" Text="Kein Grund zur Sorge: virtuelle Geräte" />
+          <TextBlock Classes="small" Text="Das sind keine echten Bauteile. Windows oder ein Programm hat sie angelegt, zum Beispiel für virtuelle Laufwerke oder Tonaufnahmen. Grafikkarte und Mainboard sind davon nicht betroffen, deshalb zählen sie oben nicht mit. Nur wenn in dem Programm etwas nicht geht, installiere es neu." />
+          <ItemsControl ItemsSource="{Binding Virtual}" />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Panel>
+</UserControl>

@@ -3,6 +3,7 @@ using RRCleaner.Core.Backups;
 using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cleaning;
 using RRCleaner.Core.Cookies;
+using RRCleaner.Core.Drivers;
 using RRCleaner.Core.Exclusions;
 using RRCleaner.Core.Helper;
 using RRCleaner.Core.Windows;
@@ -56,6 +57,8 @@ internal sealed class WindowsComputer : IComputer
 
     public BackupProblem? RemoveBackupRemains(Browser browser, IReadOnlyCollection<Exclusion> exclusions) =>
         BrowserBackups.ForCurrentUser().RemoveRemains(browser, exclusions);
+
+    public DriverReport CheckDrivers() => DriverReport.Create();
 
     public IReadOnlyList<Exclusion> LoadExclusions() => _exclusions.Load();
 

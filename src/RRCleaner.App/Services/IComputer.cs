@@ -3,6 +3,7 @@ using RRCleaner.Core.Backups;
 using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cleaning;
 using RRCleaner.Core.Cookies;
+using RRCleaner.Core.Drivers;
 using RRCleaner.Core.Exclusions;
 using RRCleaner.Core.Helper;
 
@@ -48,6 +49,9 @@ internal interface IComputer
 
     /// <summary>See <see cref="BrowserBackups.RemoveRemains"/>. Blocks the calling thread.</summary>
     BackupProblem? RemoveBackupRemains(Browser browser, IReadOnlyCollection<Exclusion> exclusions);
+
+    /// <summary>See <see cref="DriverReport.Create"/>. Blocks the calling thread.</summary>
+    DriverReport CheckDrivers();
 
     /// <exception cref="IOException">The exclusions exist but cannot be read.</exception>
     IReadOnlyList<Exclusion> LoadExclusions();

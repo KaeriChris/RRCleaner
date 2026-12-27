@@ -9,6 +9,7 @@ using RRCleaner.Core.Analysis;
 using RRCleaner.Core.Browsers;
 using RRCleaner.Core.Cleaning;
 using RRCleaner.Core.Cookies;
+using RRCleaner.Core.Drivers;
 using RRCleaner.Core.Exclusions;
 using Xunit;
 
@@ -99,6 +100,14 @@ public class RenderTests
         Draw(window, "backup-restored", "Brave ist wiederhergestellt");
         main.Backups.Remains[0].AskRemove.Execute(null);
         Draw(window, "backup-remove", "Vorherigen Stand endgültig löschen?");
+
+        await main.Drivers.CheckAsync();
+        main.ShowDrivers.Execute(null);
+        await DriversTests.WaitAsync(main.Drivers);
+        Draw(window, "drivers", "Keine Auffälligkeiten");
+        computer.Drivers = DriversTests.Conspicuous;
+        await main.Drivers.CheckAsync();
+        Draw(window, "drivers-conspicuous", "4 Auffälligkeiten");
 
         window.DataContext = new ElevatedViewModel();
         Draw(window, "elevated", "Bitte ohne Adminrechte starten");

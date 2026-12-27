@@ -17,6 +17,7 @@ internal sealed class MainViewModel : ViewModel
         Backups = new BackupsViewModel(computer, Selection);
         Backups.Finished += OnBackupFinished;
         Backups.Started += () => Notify(nameof(CanNavigate));
+        Drivers = new DriversViewModel(computer);
         _page = Selection;
 
         ShowSelection = new Command(() => Page = Selection);
@@ -27,6 +28,11 @@ internal sealed class MainViewModel : ViewModel
         {
             Backups.Refresh();
             Page = Backups;
+        });
+        ShowDrivers = new Command(() =>
+        {
+            Page = Drivers;
+            return Drivers.CheckAsync();
         });
         Selection.Started += Start;
         foreach (var browser in Selection.Browsers)
@@ -43,6 +49,8 @@ internal sealed class MainViewModel : ViewModel
 
     public BackupsViewModel Backups { get; }
 
+    public DriversViewModel Drivers { get; }
+
     public Command ShowSelection { get; }
 
     public Command ShowBrowsers { get; }
@@ -50,6 +58,8 @@ internal sealed class MainViewModel : ViewModel
     public Command ShowExclusions { get; }
 
     public Command ShowBackups { get; }
+
+    public Command ShowDrivers { get; }
 
     public ViewModel Page
     {
@@ -65,6 +75,7 @@ internal sealed class MainViewModel : ViewModel
                 Notify(nameof(IsShowingBrowsers));
                 Notify(nameof(IsShowingExclusions));
                 Notify(nameof(IsShowingBackups));
+                Notify(nameof(IsShowingDrivers));
             }
         }
     }
@@ -79,6 +90,8 @@ internal sealed class MainViewModel : ViewModel
     public bool IsShowingExclusions => Page is ExclusionsViewModel;
 
     public bool IsShowingBackups => Page is BackupsViewModel;
+
+    public bool IsShowingDrivers => Page is DriversViewModel;
 
     /// <summary>
     /// Asks whether the window may close. While something is being deleted, saved or restored, it may not: the current
